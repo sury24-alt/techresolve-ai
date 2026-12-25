@@ -1,1 +1,111 @@
-# techresolve-ai
+# TechResolve AI
+
+An agentic RAG IT helpdesk. An employee describes a problem, and the system finds the solution in the company's IT documents, answers with source citations, and escalates to a human when the evidence is weak.
+
+**Status:** in development. Search and the AI answer workflow are built. Tickets, login and the web app come next. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
+
+**Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, Sentence Transformers, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
+
+## Run it locally
+
+You need Git, Python 3.11 or newer, and Docker Desktop (running).
+
+1. Get the code and create your settings file.
+
+   ```bash
+   git clone https://github.com/sury24-alt/techresolve-ai.git
+   cd techresolve-ai
+   cp .env.example .env
+   ```
+
+2. Start the database.
+
+   ```bash
+   docker compose up -d --wait
+   ```
+
+3. Create a virtual environment and install the packages.
+
+   ```bash
+   cd backend
+   python -m venv .venv
+   source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
+   pip install -r requirements-dev.txt
+   ```
+
+   On Linux, run `pip install torch --index-url https://download.pytorch.org/whl/cpu` first. The default Linux build includes several gigabytes of GPU files.
+
+4. Create the tables and load the knowledge base. The first run downloads the embedding model (about 90 MB).
+
+   ```bash
+   alembic upgrade head
+   python -m app.rag.ingestion
+   ```
+
+5. Start the API.
+
+   ```bash
+   uvicorn app.main:app --reload
+   ```
+
+6. Open <http://localhost:8000/health>. You should see `"status": "ok"`. The interactive API docs are at <http://localhost:8000/docs>.
+
+## Try the search
+
+Open <http://localhost:8000/docs>, choose `POST /search`, select **Try it out**, and send:
+
+```json
+{ "query": "my vpn is not connecting from home" }
+```
+
+Each result has the document `id` to cite, the matching text, and a `similarity` that shows how strong the match is. The first search is slow, because it downloads and loads the reranking model (about 90 MB). Run `python -m app.rag.ingestion` again whenever you change a document.
+
+## Try the assistant
+
+Create a free API key at <https://console.groq.com>, set `GROQ_API_KEY` in `.env`, and restart the API. Then send this to `POST /chat`:
+
+```json
+{ "messages": [{ "role": "user", "content": "my vpn is not connecting from home" }] }
+```
+
+The `outcome` is one of:
+
+- `answer`: steps, each with the id of the document it comes from.
+- `follow_up`: a question. Send the whole conversation again with the question as an `assistant` message and your reply as a `user` message.
+- `escalate`: a draft ticket for a human, sometimes with steps to take right now. Tickets are not saved yet.
+- `out_of_scope`: the request is not about IT.
+
+The free Groq plan is rate limited. If it is exhausted, or the key is missing, `/chat` returns 503.
+
+The JWT secret in `.env` can stay empty for now.
+
+## Run the tests
+
+From `backend/`, with the virtual environment active the database running and the tables created:
+
+```bash
+pytest
+```
+
+Use `pytest -m "not integration"` to skip the tests that need the database and the embedding model.
+
+## Search quality
+
+On 50 test questions, the right document is in the top five results 98% of the time (Recall@5) and first 90% of the time (Hit@1). See [the evaluation](evaluation/README.md) for the method, a comparison of search methods and the limits of these numbers.
+
+## Common problems
+
+- **Port 5432 is already in use:** another Postgres is running. Set `POSTGRES_PORT=5433` in `.env`, change the port in `DATABASE_URL` to 5433, and run `docker compose up -d --wait` again.
+- **`/health` returns 503:** the database is not reachable. Check `docker compose ps`, and look at the API terminal for the exact error.
+- **`"database": "connected"` but `"pgvector": null`:** the volume was created without the extension. Run `docker compose exec db psql -U techresolve -c "CREATE EXTENSION IF NOT EXISTS vector;"`.
+
+## Folders
+
+| Folder | Contents |
+| --- | --- |
+| `backend/app` | The API, agents, RAG pipeline and database code |
+| `backend/tests` | Pytest tests |
+| `knowledge_base` | The IT support documents that the assistant answers from |
+| `evaluation` | Test questions and accuracy measurements |
+| `frontend` | The React app |
+| `docs` | Architecture and design decisions |

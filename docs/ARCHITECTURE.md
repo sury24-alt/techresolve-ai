@@ -1,0 +1,87 @@
+# Architecture
+
+## What the system does
+
+An employee reports an IT problem in plain language. The system classifies it, searches the knowledge base, and then does one of three things: answers with cited steps, asks a follow-up question, or creates a ticket for a human. It should not guess when the evidence is weak.
+
+## Status
+
+| Part | State |
+| --- | --- |
+| FastAPI app, `/health`, Postgres with pgvector, CI | Built |
+| Knowledge base (25 documents) | Built |
+| Ingestion, chunking, embeddings, hybrid search, `POST /search` | Built |
+| Reranking and the 50-question search evaluation | Built |
+| LangGraph workflow with Groq, `POST /chat` | Built, not yet measured with the real LLM |
+| Tickets, JWT login, roles, audit log | Planned |
+| React frontend | Planned |
+| Answer evaluation and deployment | Planned |
+
+## Target design
+
+```mermaid
+flowchart TD
+    UI[React frontend] --> API[FastAPI]
+    API --> Triage[Triage: category, priority, search query]
+    Triage -->|not about IT| OutOfScope[Polite refusal]
+    Triage --> Retrieval[Retrieval: hybrid search]
+    Retrieval --> DB[(Postgres + pgvector)]
+    Retrieval -->|nothing relevant| Escalation
+    Retrieval --> Diagnostic[Diagnostic: draft steps with citations]
+    Diagnostic --> Verification{Verification: grounded and safe?}
+    Verification -->|yes| Answer[Answer with citations]
+    Verification -->|needs more information| FollowUp[Follow-up question]
+    Verification -->|not grounded, or a rule says escalate| Escalation[Draft ticket for a human]
+```
+
+## Retrieval pipeline
+
+**Ingestion** (`python -m app.rag.ingestion`) runs when documents change:
+
+1. Read each document's front matter and split the body by section. Sections over 110 words are split between list items, because the embedding model ignores text after 256 tokens.
+2. Turn each chunk, together with its title, into a vector of 384 numbers with `all-MiniLM-L6-v2`.
+3. Replace all rows in `document_chunks` in one transaction, so a failed run keeps the old data.
+
+**Search** (`app/rag/retriever.py`) runs for each question:
+
+1. Semantic search takes the 20 chunks whose vectors are closest to the question.
+2. Keyword search takes the 20 best full-text matches. Titles and tags count more than body text.
+3. Reciprocal rank fusion adds `1 / (60 + rank)` from each list. It uses ranks because the two kinds of score cannot be compared directly.
+
+4. A cross-encoder, `ms-marco-MiniLM-L6-v2`, reads the question together with each of the best 20 chunks and reorders them. This is the slowest step. [The evaluation](../evaluation/README.md) shows what it gains.
+
+Each result also carries its cosine similarity. The reranking score only orders results, so the similarity is what later steps can use to detect weak evidence.
+
+There is no vector index yet. With about 100 chunks an exact scan is fast and never misses a match.
+
+## Answer workflow
+
+`app/workflows/graph.py` connects the steps, and each step is one file in `app/agents`:
+
+1. **Triage** (LLM) decides whether this is an IT problem, sets category and priority, and turns the conversation into one search query.
+2. **Retrieval** (no LLM) searches, and adds the escalation rule of every document it found. If nothing is similar enough, it goes straight to escalation.
+3. **Diagnostic** (LLM) drafts steps with a document id each, or a follow-up question, or an escalation. It may ask at most two follow-up questions per conversation.
+4. **Verification** first checks in code that every cited document was really retrieved. Then a second LLM call checks that the documents support each step and that the draft is safe.
+5. **Escalation** (no LLM) prepares a ticket. A draft that failed verification is never shown.
+
+The LLM replies in a fixed JSON schema, so the code never has to parse free text. Conversations and documents are sent as JSON data, apart from the instructions, to make prompt injection harder. The LLM has no tools, so a successful injection still cannot change anything.
+
+Each question uses three LLM calls: two on a small model and one on a larger one. If Groq fails, `/chat` returns 503 and does not guess.
+
+The API keeps no conversation history yet. The client sends the whole conversation each time.
+
+## Design decisions
+
+**One Postgres database for everything.** pgvector stores embeddings next to users and tickets, so there is no separate vector database to run. Postgres full-text search also covers the keyword half of hybrid search.
+
+**Hybrid search.** Semantic search finds "internet is not coming" when the document says "connection fails". Keyword search finds exact codes such as `AADSTS50105`, which embeddings often miss.
+
+**A controlled graph, not free-running agents.** Each LangGraph node has one job and the edges are explicit, so every decision can be tested and explained.
+
+**Humans keep the dangerous actions.** The AI cannot reset passwords, unlock accounts, grant access or run commands. Escalation rules in the knowledge base say when a human must take over.
+
+**Structured documents.** Every knowledge base file has the same front matter and sections, so ingestion can split by section and filter by category.
+
+## Health check
+
+`GET /health` returns 200 only when Postgres answers and the `vector` extension is installed. Otherwise it returns 503, so a hosting platform can detect the failure. Error details go to the log and not to the caller.
