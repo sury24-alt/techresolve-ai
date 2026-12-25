@@ -59,7 +59,7 @@ There is no vector index yet. With about 100 chunks an exact scan is fast and ne
 `app/workflows/graph.py` connects the steps, and each step is one file in `app/agents`:
 
 1. **Triage** (LLM) decides whether this is an IT problem, sets category and priority, and turns the conversation into one search query.
-2. **Retrieval** (no LLM) searches, and adds the escalation rule of every document it found. If nothing is similar enough, it goes straight to escalation.
+2. **Retrieval** (no LLM) searches for chunks, then loads the whole document of each one, so that no safety step or escalation rule is missing. If nothing is similar enough, it goes straight to escalation.
 3. **Diagnostic** (LLM) drafts steps with a document id each, or a follow-up question, or an escalation. It may ask at most two follow-up questions per conversation.
 4. **Verification** first checks in code that every cited document was really retrieved. Then a second LLM call checks that the documents support each step and that the draft is safe.
 5. **Escalation** (no LLM) prepares a ticket. A draft that failed verification is never shown.
