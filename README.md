@@ -2,7 +2,7 @@
 
 An agentic RAG IT helpdesk. An employee describes a problem, and the system finds the solution in the company's IT documents, answers with source citations, and escalates to a human when the evidence is weak.
 
-**Status:** in development. The API skeleton, database and knowledge base are ready. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
+**Status:** in development. The database, knowledge base and hybrid search are ready. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
 
 **Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, Sentence Transformers, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
 
@@ -33,25 +33,44 @@ You need Git, Python 3.11 or newer, and Docker Desktop (running).
    pip install -r requirements-dev.txt
    ```
 
-4. Start the API.
+   On Linux, run `pip install torch --index-url https://download.pytorch.org/whl/cpu` first. The default Linux build includes several gigabytes of GPU files.
+
+4. Create the tables and load the knowledge base. The first run downloads the embedding model (about 90 MB).
+
+   ```bash
+   alembic upgrade head
+   python -m app.rag.ingestion
+   ```
+
+5. Start the API.
 
    ```bash
    uvicorn app.main:app --reload
    ```
 
-5. Open <http://localhost:8000/health>. You should see `"status": "ok"`. The interactive API docs are at <http://localhost:8000/docs>.
+6. Open <http://localhost:8000/health>. You should see `"status": "ok"`. The interactive API docs are at <http://localhost:8000/docs>.
+
+## Try the search
+
+Open <http://localhost:8000/docs>, choose `POST /search`, select **Try it out**, and send:
+
+```json
+{ "query": "my vpn is not connecting from home" }
+```
+
+Each result has the document `id` to cite, the matching text, and a `similarity` that shows how strong the match is. Run `python -m app.rag.ingestion` again whenever you change a document.
 
 The Groq key and JWT secret in `.env` can stay empty for now.
 
 ## Run the tests
 
-From `backend/`, with the virtual environment active and the database running:
+From `backend/`, with the virtual environment active the database running and the tables created:
 
 ```bash
 pytest
 ```
 
-Use `pytest -m "not integration"` to skip the test that needs the database.
+Use `pytest -m "not integration"` to skip the tests that need the database and the embedding model.
 
 ## Common problems
 
