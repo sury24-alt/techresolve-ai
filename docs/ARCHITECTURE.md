@@ -12,7 +12,7 @@ An employee reports an IT problem in plain language. The system classifies it, s
 | Knowledge base (25 documents) | Built |
 | Ingestion, chunking, embeddings, hybrid search, `POST /search` | Built |
 | Reranking and the 50-question search evaluation | Built |
-| LangGraph workflow with Groq | Planned |
+| LangGraph workflow with Groq, `POST /chat` | Built, not yet measured with the real LLM |
 | Tickets, JWT login, roles, audit log | Planned |
 | React frontend | Planned |
 | Answer evaluation and deployment | Planned |
@@ -22,14 +22,16 @@ An employee reports an IT problem in plain language. The system classifies it, s
 ```mermaid
 flowchart TD
     UI[React frontend] --> API[FastAPI]
-    API --> Triage[Triage: category and priority]
+    API --> Triage[Triage: category, priority, search query]
+    Triage -->|not about IT| OutOfScope[Polite refusal]
     Triage --> Retrieval[Retrieval: hybrid search]
     Retrieval --> DB[(Postgres + pgvector)]
+    Retrieval -->|nothing relevant| Escalation
     Retrieval --> Diagnostic[Diagnostic: draft steps with citations]
     Diagnostic --> Verification{Verification: grounded and safe?}
     Verification -->|yes| Answer[Answer with citations]
     Verification -->|needs more information| FollowUp[Follow-up question]
-    Verification -->|weak evidence or must escalate| Escalation[Create ticket for a human]
+    Verification -->|not grounded, or a rule says escalate| Escalation[Draft ticket for a human]
 ```
 
 ## Retrieval pipeline
@@ -51,6 +53,22 @@ flowchart TD
 Each result also carries its cosine similarity. The reranking score only orders results, so the similarity is what later steps can use to detect weak evidence.
 
 There is no vector index yet. With about 100 chunks an exact scan is fast and never misses a match.
+
+## Answer workflow
+
+`app/workflows/graph.py` connects the steps, and each step is one file in `app/agents`:
+
+1. **Triage** (LLM) decides whether this is an IT problem, sets category and priority, and turns the conversation into one search query.
+2. **Retrieval** (no LLM) searches, and adds the escalation rule of every document it found. If nothing is similar enough, it goes straight to escalation.
+3. **Diagnostic** (LLM) drafts steps with a document id each, or a follow-up question, or an escalation. It may ask at most two follow-up questions per conversation.
+4. **Verification** first checks in code that every cited document was really retrieved. Then a second LLM call checks that the documents support each step and that the draft is safe.
+5. **Escalation** (no LLM) prepares a ticket. A draft that failed verification is never shown.
+
+The LLM replies in a fixed JSON schema, so the code never has to parse free text. Conversations and documents are sent as JSON data, apart from the instructions, to make prompt injection harder. The LLM has no tools, so a successful injection still cannot change anything.
+
+Each question uses three LLM calls: two on a small model and one on a larger one. If Groq fails, `/chat` returns 503 and does not guess.
+
+The API keeps no conversation history yet. The client sends the whole conversation each time.
 
 ## Design decisions
 

@@ -1,5 +1,9 @@
 # Evaluation
 
+This folder measures search quality with `evaluate.py`. It also has `evaluate_answers.py`, which runs the conversations in `scenarios.json` through the whole workflow with the real LLM. There are no results for the second one yet.
+
+## Search quality
+
 `dataset.json` has 50 questions, two for each knowledge base document, each labelled with the document that answers it. They are written the way employees talk, with a few bare error codes.
 
 With the database running and the knowledge base loaded, run from the repo root:
@@ -10,13 +14,13 @@ python evaluation/evaluate.py
 
 CI runs this on every pull request and fails if Recall@5 drops below 0.9.
 
-## Metrics
+### Metrics
 
 - **Hit@1:** how often the first result is from the right document.
 - **Recall@5:** how often the right document is somewhere in the top five chunks. This matters most, because the LLM will read all five.
 - **MRR:** 1 divided by the position of the first right result, averaged over all questions.
 
-## Results
+### Results
 
 Measured on GitHub Actions, 25 December 2026:
 
@@ -29,12 +33,12 @@ Measured on GitHub Actions, 25 December 2026:
 
 Search took 19 ms per question on average, and reranking added 562 ms.
 
-## What the results show
+### What the results show
 
 - Keyword search is weak on full sentences, because common words such as "email" count as much as rare ones such as "5.2.2". Fusing it with semantic search lowered Hit@1 from 0.92 to 0.82.
 - Reranking recovers most of that loss and has the best Recall@5. Its lead over semantic search alone is one question out of 50, which is too small to call a real improvement.
 - With one right document per question, each question is worth 0.02.
 
-## Limits
+### Limits
 
 The questions and the documents were written by the same author, and the knowledge base is small. Expect lower numbers with real employee questions.

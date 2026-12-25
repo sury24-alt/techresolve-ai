@@ -2,8 +2,9 @@
 
 from fastapi import FastAPI
 
-from app.api import health, search
+from app.api import chat, health, search
 
 app = FastAPI(title="TechResolve AI", version="0.1.0")
 app.include_router(health.router)
 app.include_router(search.router)
+app.include_router(chat.router)
