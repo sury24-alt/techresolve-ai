@@ -11,11 +11,11 @@ An employee reports an IT problem in plain language. The system classifies it, s
 | FastAPI app, `/health`, Postgres with pgvector, CI | Built |
 | Knowledge base (25 documents) | Built |
 | Ingestion, chunking, embeddings, hybrid search, `POST /search` | Built |
-| Reranking and the 50-question evaluation set | Planned |
+| Reranking and the 50-question search evaluation | Built |
 | LangGraph workflow with Groq | Planned |
 | Tickets, JWT login, roles, audit log | Planned |
 | React frontend | Planned |
-| Evaluation and deployment | Planned |
+| Answer evaluation and deployment | Planned |
 
 ## Target design
 
@@ -46,7 +46,9 @@ flowchart TD
 2. Keyword search takes the 20 best full-text matches. Titles and tags count more than body text.
 3. Reciprocal rank fusion adds `1 / (60 + rank)` from each list. It uses ranks because the two kinds of score cannot be compared directly.
 
-Each result also carries its cosine similarity. The combined score only orders results, so the similarity is what later steps can use to detect weak evidence.
+4. A cross-encoder, `ms-marco-MiniLM-L6-v2`, reads the question together with each of the best 20 chunks and reorders them. This is the slowest step. [The evaluation](../evaluation/README.md) shows what it gains.
+
+Each result also carries its cosine similarity. The reranking score only orders results, so the similarity is what later steps can use to detect weak evidence.
 
 There is no vector index yet. With about 100 chunks an exact scan is fast and never misses a match.
 
