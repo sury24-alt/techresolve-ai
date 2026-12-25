@@ -4,6 +4,10 @@ name: Answer evaluation
 # Groq quota.
 on:
   workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Scenario numbers to run, separated by spaces. Empty runs all.
+        type: string
 
 permissions:
   contents: read
@@ -22,6 +26,7 @@ jobs:
         shell: bash
     env:
       DATABASE_URL: postgresql+psycopg://techresolve:techresolve@localhost:5432/techresolve
+      SCENARIOS: ${{ inputs.scenarios }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
     steps:
       - name: Check for the Groq key
@@ -42,4 +47,5 @@ jobs:
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r backend/requirements.txt
           (cd backend && alembic upgrade head && python -m app.rag.ingestion)
-          python evaluation/evaluate_answers.py | tee "$GITHUB_STEP_SUMMARY"
+          # Not quoted, so that "3 6" becomes two arguments.
+          python evaluation/evaluate_answers.py $SCENARIOS | tee "$GITHUB_STEP_SUMMARY"

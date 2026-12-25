@@ -52,6 +52,8 @@ def chat(client, monkeypatch):
 
         def complete(model, instructions, data, output):
             calls.append((output, data))
+            if isinstance(replies[output], Exception):
+                raise replies[output]
             return replies[output]
 
         monkeypatch.setattr(llm, "complete", complete)
@@ -145,6 +147,13 @@ def test_invented_citation_is_blocked(chat):
 @pytest.mark.parametrize("change", [{"is_safe": False}, {"unsupported_steps": [1]}])
 def test_rejected_draft_is_not_shown(chat, change):
     reply = chat(verdict=APPROVED.model_copy(update=change))
+
+    assert reply["outcome"] == "escalate"
+    assert reply["steps"] == []
+
+
+def test_draft_that_cannot_be_checked_is_not_shown(chat, monkeypatch):
+    reply = chat(verdict=llm.LLMError("no reply"))
 
     assert reply["outcome"] == "escalate"
     assert reply["steps"] == []

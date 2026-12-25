@@ -54,7 +54,8 @@ def complete(model: str, instructions: str, data: dict[str, Any], output: type[O
             },
             temperature=0,
             reasoning_effort="low",
-            max_completion_tokens=2000,
+            # Includes hidden reasoning. If it runs out, Groq returns an error and no JSON.
+            max_completion_tokens=4000,
         )
         return output.model_validate_json(response.choices[0].message.content or "")
     except (GroqError, ValidationError) as error:
