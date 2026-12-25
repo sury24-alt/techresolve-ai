@@ -1,0 +1,59 @@
+name: Answer evaluation
+
+# Uses the Groq quota, so it runs only when something that affects answers changes.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - backend/app/agents/**
+      - backend/app/llm/**
+      - backend/app/rag/**
+      - backend/app/workflows/**
+      - evaluation/evaluate_answers.py
+      - evaluation/scenarios.json
+      - knowledge_base/**
+      - .github/workflows/answers.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: groq
+  cancel-in-progress: true
+
+jobs:
+  answers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        # Includes pipefail, so a failing command before a pipe fails the step.
+        shell: bash
+    env:
+      DATABASE_URL: postgresql+psycopg://techresolve:techresolve@localhost:5432/techresolve
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - name: Check for the Groq key
+        id: key
+        run: |
+          if [ -n "$GROQ_API_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The GROQ_API_KEY secret is not set, so answers were not evaluated."
+          fi
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.present
+      - uses: actions/setup-python@v7
+        if: steps.key.outputs.present
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Evaluate answers
+        if: steps.key.outputs.present
+        run: |
+          docker compose up -d --wait db
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r backend/requirements.txt
+          (cd backend && alembic upgrade head && python -m app.rag.ingestion)
+          python evaluation/evaluate_answers.py | tee "$GITHUB_STEP_SUMMARY"

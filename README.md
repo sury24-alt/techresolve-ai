@@ -2,7 +2,7 @@
 
 An agentic RAG IT helpdesk. An employee describes a problem, and the system finds the solution in the company's IT documents, answers with source citations, and escalates to a human when the evidence is weak.
 
-**Status:** in development. The database, knowledge base and hybrid search are ready. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
+**Status:** in development. Search and the AI answer workflow are built. Tickets, login and the web app come next. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
 
 **Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, Sentence Transformers, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
 
@@ -60,7 +60,24 @@ Open <http://localhost:8000/docs>, choose `POST /search`, select **Try it out**,
 
 Each result has the document `id` to cite, the matching text, and a `similarity` that shows how strong the match is. The first search is slow, because it downloads and loads the reranking model (about 90 MB). Run `python -m app.rag.ingestion` again whenever you change a document.
 
-The Groq key and JWT secret in `.env` can stay empty for now.
+## Try the assistant
+
+Create a free API key at <https://console.groq.com>, set `GROQ_API_KEY` in `.env`, and restart the API. Then send this to `POST /chat`:
+
+```json
+{ "messages": [{ "role": "user", "content": "my vpn is not connecting from home" }] }
+```
+
+The `outcome` is one of:
+
+- `answer`: steps, each with the id of the document it comes from.
+- `follow_up`: a question. Send the whole conversation again with the question as an `assistant` message and your reply as a `user` message.
+- `escalate`: a draft ticket for a human, sometimes with steps to take right now. Tickets are not saved yet.
+- `out_of_scope`: the request is not about IT.
+
+The free Groq plan is rate limited. If it is exhausted, or the key is missing, `/chat` returns 503.
+
+The JWT secret in `.env` can stay empty for now.
 
 ## Run the tests
 

@@ -16,5 +16,12 @@ class Settings(BaseSettings):
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
 
+    groq_api_key: str = ""
+    # The fast model classifies and checks. The strong model writes the answer.
+    # Both must support strict structured outputs and reasoning_effort.
+    groq_fast_model: str = "openai/gpt-oss-20b"
+    groq_strong_model: str = "openai/gpt-oss-120b"
+    groq_max_retries: int = 2
+
 
 settings = Settings()
