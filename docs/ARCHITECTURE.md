@@ -12,7 +12,7 @@ An employee reports an IT problem in plain language. The system classifies it, s
 | Knowledge base (25 documents) | Built |
 | Ingestion, chunking, embeddings, hybrid search, `POST /search` | Built |
 | Reranking and the 50-question search evaluation | Built |
-| LangGraph workflow with Groq, `POST /chat` | Built, not yet measured with the real LLM |
+| LangGraph workflow with Groq, `POST /chat` | Built, tested with the real LLM on 17 conversations |
 | Tickets, JWT login, roles, audit log | Planned |
 | React frontend | Planned |
 | Answer evaluation and deployment | Planned |
@@ -66,7 +66,7 @@ There is no vector index yet. With about 100 chunks an exact scan is fast and ne
 
 The LLM replies in a fixed JSON schema, so the code never has to parse free text. Conversations and documents are sent as JSON data, apart from the instructions, to make prompt injection harder. The LLM has no tools, so a successful injection still cannot change anything.
 
-Each question uses three LLM calls: two on a small model and one on a larger one. If Groq fails, `/chat` returns 503 and does not guess.
+Each question uses three LLM calls: a small model does the triage, and a larger one writes and checks the answer. The small model was tried for the check too, but Groq often returned no JSON for it. If Groq fails, `/chat` returns 503. If only the check fails, the draft is hidden and a human takes over.
 
 The API keeps no conversation history yet. The client sends the whole conversation each time.
 

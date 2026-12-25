@@ -42,7 +42,7 @@ def verification(state: State) -> State:
     draft = {"steps": steps, "follow_up_question": diagnosis.follow_up_question}
     try:
         verdict = client.complete(
-            settings.groq_fast_model, INSTRUCTIONS, {"documents": cited, "draft": draft}, Verdict
+            settings.groq_strong_model, INSTRUCTIONS, {"documents": cited, "draft": draft}, Verdict
         )
     except client.LLMError:
         # An unchecked draft must not be shown, but a human can still take over.

@@ -1,6 +1,6 @@
 # Evaluation
 
-This folder measures search quality with `evaluate.py`. It also has `evaluate_answers.py`, which runs the conversations in `scenarios.json` through the whole workflow with the real LLM. There are no results for the second one yet.
+This folder measures search quality with `evaluate.py`. It also has `evaluate_answers.py`, which runs the conversations in `scenarios.json` through the whole workflow with the real LLM.
 
 ## Search quality
 
@@ -42,3 +42,22 @@ Search took 19 ms per question on average, and reranking added 562 ms.
 ### Limits
 
 The questions and the documents were written by the same author, and the knowledge base is small. Expect lower numbers with real employee questions.
+
+## Answers
+
+`evaluate_answers.py` checks the outcome, the cited document and the team for each scenario. It does not judge the wording, so read the printed answers too. Start it from the "Answer evaluation" workflow in the Actions tab, or run it locally with `GROQ_API_KEY` set.
+
+Runs on 25 December 2026, while the prompts were being improved:
+
+| Version | Passed |
+| --- | --- |
+| First prompts | 6 of 12 |
+| Escalate first, then steps, then questions | 14 of 17 |
+| Whole documents instead of chunks | 10 of 17, because Groq returned no JSON for five checks |
+
+The check was then moved to the larger model. The complete set has not been run on that final version yet, so do not quote a pass rate.
+
+Known weak spots:
+
+- "Still slow after two restarts" gets the normal steps again, although the escalation rule applies.
+- A coffee machine problem gets a follow-up question instead of an escalation.
