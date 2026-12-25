@@ -23,7 +23,7 @@ TRIAGE = Triage(
 STEP = DraftStep(text="Restart the VPN client.", document_id="KB-NET-001")
 ANSWER = Diagnosis(steps=[STEP], follow_up_question=None, escalation=None)
 QUESTION = Diagnosis(steps=[], follow_up_question="Which error do you see?", escalation=None)
-APPROVED = Verdict(unsupported_steps=[], is_safe=True, reason="ok")
+APPROVED = Verdict(reason="ok", is_supported=True, is_safe=True)
 
 
 CHUNK = DocumentChunk(
@@ -144,7 +144,7 @@ def test_invented_citation_is_blocked(chat):
     assert Verdict not in called(reply)
 
 
-@pytest.mark.parametrize("change", [{"is_safe": False}, {"unsupported_steps": [1]}])
+@pytest.mark.parametrize("change", [{"is_safe": False}, {"is_supported": False}])
 def test_rejected_draft_is_not_shown(chat, change):
     reply = chat(verdict=APPROVED.model_copy(update=change))
 

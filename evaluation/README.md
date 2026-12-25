@@ -55,7 +55,7 @@ Runs on 25 December 2026, while the prompts were being improved:
 | Escalate first, then steps, then questions | 14 of 17 |
 | Whole documents instead of chunks | 10 of 17, because Groq returned no JSON for five checks |
 
-The check was then moved to the larger model. The complete set has not been run on that final version yet, so do not quote a pass rate.
+Moving the check to the larger model did not fix that, so its reply format was simplified and a failed reply is now tried once more. The complete set has not been run on that final version yet, so do not quote a pass rate.
 
 Known weak spots:
 
