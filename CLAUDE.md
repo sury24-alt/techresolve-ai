@@ -16,6 +16,10 @@ Run from `backend/` with the virtual environment active:
 - `pytest` runs all tests. `pytest -m "not integration"` skips those that need the database and the embedding model.
 - `ruff check . && ruff format .` lints and formats.
 
+Run from the repo root with the virtual environment active:
+
+- `python evaluation/evaluate.py` measures search quality. Run it after changing retrieval, and update `evaluation/README.md` if the numbers change.
+
 ## Rules
 
 - Routes in `app/api` stay thin. Business logic goes in `app/services`.

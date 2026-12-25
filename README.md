@@ -58,7 +58,7 @@ Open <http://localhost:8000/docs>, choose `POST /search`, select **Try it out**,
 { "query": "my vpn is not connecting from home" }
 ```
 
-Each result has the document `id` to cite, the matching text, and a `similarity` that shows how strong the match is. Run `python -m app.rag.ingestion` again whenever you change a document.
+Each result has the document `id` to cite, the matching text, and a `similarity` that shows how strong the match is. The first search is slow, because it downloads and loads the reranking model (about 90 MB). Run `python -m app.rag.ingestion` again whenever you change a document.
 
 The Groq key and JWT secret in `.env` can stay empty for now.
 
@@ -71,6 +71,10 @@ pytest
 ```
 
 Use `pytest -m "not integration"` to skip the tests that need the database and the embedding model.
+
+## Search quality
+
+On 50 test questions, the right document is in the top five results 98% of the time (Recall@5) and first 90% of the time (Hit@1). See [the evaluation](evaluation/README.md) for the method, a comparison of search methods and the limits of these numbers.
 
 ## Common problems
 
