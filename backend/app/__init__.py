@@ -1,0 +1,1 @@
+"""TechResolve AI backend application."""
