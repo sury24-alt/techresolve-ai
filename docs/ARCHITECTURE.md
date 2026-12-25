@@ -66,7 +66,7 @@ There is no vector index yet. With about 100 chunks an exact scan is fast and ne
 
 The LLM replies in a fixed JSON schema, so the code never has to parse free text. Conversations and documents are sent as JSON data, apart from the instructions, to make prompt injection harder. The LLM has no tools, so a successful injection still cannot change anything.
 
-Each question uses three LLM calls: a small model does the triage, and a larger one writes and checks the answer. The small model was tried for the check too, but Groq often returned no JSON for it. If Groq fails, `/chat` returns 503. If only the check fails, the draft is hidden and a human takes over.
+Each question uses three LLM calls: a small model does the triage, and a larger one writes and checks the answer. If Groq fails, `/chat` returns 503. If only the check fails, the draft is hidden and a human takes over.
 
 The API keeps no conversation history yet. The client sends the whole conversation each time.
 

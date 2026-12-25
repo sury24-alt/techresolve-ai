@@ -33,6 +33,7 @@ class Diagnosis(LLMOutput):
 
 
 class Verdict(LLMOutput):
-    unsupported_steps: list[int] = Field(description="Numbers of steps the documents do not back.")
-    is_safe: bool
+    # The reason comes first, so that the LLM explains before it decides.
     reason: str
+    is_supported: bool
+    is_safe: bool
