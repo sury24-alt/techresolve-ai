@@ -9,7 +9,8 @@ from app.llm import client as llm
 from app.main import app
 from app.models import DocumentChunk
 from app.rag import retriever
-from app.rag.ingestion import ingest
+from app.rag.chunking import chunk_document
+from app.rag.ingestion import KNOWLEDGE_BASE, ingest
 from app.rag.retriever import SearchResult
 
 TRIAGE = Triage(
@@ -25,9 +26,18 @@ QUESTION = Diagnosis(steps=[], follow_up_question="Which error do you see?", esc
 APPROVED = Verdict(unsupported_steps=[], is_safe=True, reason="ok")
 
 
+CHUNK = DocumentChunk(
+    id=1,
+    document_id="KB-NET-001",
+    title="VPN connection fails",
+    section="Steps",
+    content="1. Restart the VPN client.",
+)
+
+
 class FakeSession:
     def scalars(self, statement):
-        return []
+        return [CHUNK]
 
 
 @pytest.fixture
@@ -44,16 +54,9 @@ def chat(client, monkeypatch):
             calls.append((output, data))
             return replies[output]
 
-        chunk = DocumentChunk(
-            id=1,
-            document_id="KB-NET-001",
-            title="VPN connection fails",
-            section="Steps",
-            content="1. Restart the VPN client.",
-        )
         monkeypatch.setattr(llm, "complete", complete)
         monkeypatch.setattr(
-            retriever, "search", lambda session, query: [SearchResult(chunk, similarity)]
+            retriever, "search", lambda session, query: [SearchResult(CHUNK, similarity)]
         )
         app.dependency_overrides[get_session] = FakeSession
 
@@ -173,7 +176,7 @@ def test_invalid_conversations_are_rejected(client, messages):
 
 
 @pytest.mark.integration
-def test_retrieval_always_includes_the_escalation_rule(client, monkeypatch):
+def test_retrieval_returns_whole_documents(client, monkeypatch):
     seen = {}
 
     def complete(model, instructions, data, output):
@@ -189,6 +192,6 @@ def test_retrieval_always_includes_the_escalation_rule(client, monkeypatch):
         session.rollback()
 
     assert response.json()["outcome"] == "answer"
-    documents = {item["document_id"] for item in seen["documents"]}
-    rules = {i["document_id"] for i in seen["documents"] if i["section"] == "Escalation rule"}
-    assert rules == documents
+    found = [item["content"] for item in seen["documents"] if item["document_id"] == "KB-NET-001"]
+    text = (KNOWLEDGE_BASE / "network" / "vpn-connection-failed.md").read_text("utf-8")
+    assert found == [chunk.content for chunk in chunk_document(text)]
