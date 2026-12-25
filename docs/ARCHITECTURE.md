@@ -10,7 +10,8 @@ An employee reports an IT problem in plain language. The system classifies it, s
 | --- | --- |
 | FastAPI app, `/health`, Postgres with pgvector, CI | Built |
 | Knowledge base (25 documents) | Built |
-| Ingestion, chunking, embeddings, hybrid retrieval | Planned |
+| Ingestion, chunking, embeddings, hybrid search, `POST /search` | Built |
+| Reranking and the 50-question evaluation set | Planned |
 | LangGraph workflow with Groq | Planned |
 | Tickets, JWT login, roles, audit log | Planned |
 | React frontend | Planned |
@@ -30,6 +31,24 @@ flowchart TD
     Verification -->|needs more information| FollowUp[Follow-up question]
     Verification -->|weak evidence or must escalate| Escalation[Create ticket for a human]
 ```
+
+## Retrieval pipeline
+
+**Ingestion** (`python -m app.rag.ingestion`) runs when documents change:
+
+1. Read each document's front matter and split the body by section. Sections over 110 words are split between list items, because the embedding model ignores text after 256 tokens.
+2. Turn each chunk, together with its title, into a vector of 384 numbers with `all-MiniLM-L6-v2`.
+3. Replace all rows in `document_chunks` in one transaction, so a failed run keeps the old data.
+
+**Search** (`app/rag/retriever.py`) runs for each question:
+
+1. Semantic search takes the 20 chunks whose vectors are closest to the question.
+2. Keyword search takes the 20 best full-text matches. Titles and tags count more than body text.
+3. Reciprocal rank fusion adds `1 / (60 + rank)` from each list. It uses ranks because the two kinds of score cannot be compared directly.
+
+Each result also carries its cosine similarity. The combined score only orders results, so the similarity is what later steps can use to detect weak evidence.
+
+There is no vector index yet. With about 100 chunks an exact scan is fast and never misses a match.
 
 ## Design decisions
 

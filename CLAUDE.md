@@ -11,7 +11,9 @@ Run from the repo root:
 Run from `backend/` with the virtual environment active:
 
 - `uvicorn app.main:app --reload` starts the API.
-- `pytest` runs all tests. `pytest -m "not integration"` skips those that need the database.
+- `alembic upgrade head` creates or updates the tables. After changing a model, run `alembic revision --autogenerate -m "..."` and review the file.
+- `python -m app.rag.ingestion` reloads the knowledge base. Run it after changing a document or the embedding model.
+- `pytest` runs all tests. `pytest -m "not integration"` skips those that need the database and the embedding model.
 - `ruff check . && ruff format .` lints and formats.
 
 ## Rules

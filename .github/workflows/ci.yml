@@ -23,10 +23,19 @@ jobs:
       - name: Start Postgres with pgvector
         run: docker compose up -d --wait db
       - name: Install dependencies
-        run: pip install -r backend/requirements-dev.txt
+        # The CPU build of torch is much smaller than the default Linux build.
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r backend/requirements-dev.txt
       - name: Lint
         working-directory: backend
         run: ruff check . && ruff format --check .
+      - name: Create tables and check that migrations match the models
+        working-directory: backend
+        run: alembic upgrade head && alembic check
+      - name: Load the knowledge base
+        working-directory: backend
+        run: python -m app.rag.ingestion
       - name: Test
         working-directory: backend
         run: pytest
