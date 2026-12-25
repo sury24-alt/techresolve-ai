@@ -1,11 +1,14 @@
 """Verification: stops answers that the documents do not support or that are unsafe."""
 
+import logging
 from dataclasses import asdict
 
 from app.agents.outputs import Verdict
 from app.config import settings
 from app.llm import client
 from app.workflows.state import State
+
+logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = """\
 You check a draft reply from an IT helpdesk assistant before an employee sees it. The user
@@ -34,15 +37,17 @@ def verification(state: State) -> State:
     steps = [
         {"number": number, **step.model_dump()} for number, step in enumerate(diagnosis.steps, 1)
     ]
-    verdict = client.complete(
-        settings.groq_fast_model,
-        INSTRUCTIONS,
-        {
-            "documents": [asdict(evidence) for evidence in state["evidence"]],
-            "draft": {"steps": steps, "follow_up_question": diagnosis.follow_up_question},
-        },
-        Verdict,
-    )
+    cited_ids = {step.document_id for step in diagnosis.steps}
+    cited = [asdict(item) for item in state["evidence"] if item.document_id in cited_ids]
+    draft = {"steps": steps, "follow_up_question": diagnosis.follow_up_question}
+    try:
+        verdict = client.complete(
+            settings.groq_fast_model, INSTRUCTIONS, {"documents": cited, "draft": draft}, Verdict
+        )
+    except client.LLMError:
+        # An unchecked draft must not be shown, but a human can still take over.
+        logger.exception("Verification failed")
+        return {"problem": "The draft answer could not be checked."}
     if not verdict.is_safe or verdict.unsupported_steps:
         return {"problem": f"The draft answer failed verification: {verdict.reason}"}
     return {}
