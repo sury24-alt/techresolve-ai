@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
 
     groq_api_key: str = ""
-    # The fast model classifies and checks. The strong model writes the answer.
+    # The fast model classifies the request. The strong model writes and checks the answer.
     # Both must support strict structured outputs and reasoning_effort.
     groq_fast_model: str = "openai/gpt-oss-20b"
     groq_strong_model: str = "openai/gpt-oss-120b"
