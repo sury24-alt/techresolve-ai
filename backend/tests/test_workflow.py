@@ -98,6 +98,12 @@ def test_follow_up_question(chat):
     assert reply["message"] == "Which error do you see?"
 
 
+def test_steps_win_over_a_question(chat):
+    reply = chat(diagnosis=ANSWER.model_copy(update={"follow_up_question": "Which error?"}))
+
+    assert reply["outcome"] == "answer"
+
+
 def test_assistant_stops_asking_after_two_questions(chat):
     reply = chat("vpn broken", "Which error?", "none", "Which network?", "home", diagnosis=QUESTION)
 

@@ -26,9 +26,10 @@ class Escalation(LLMOutput):
 
 
 class Diagnosis(LLMOutput):
+    # The LLM fills these in from top to bottom, so the most urgent decision comes first.
+    escalation: Escalation | None
     steps: list[DraftStep]
     follow_up_question: str | None
-    escalation: Escalation | None
 
 
 class Verdict(LLMOutput):
