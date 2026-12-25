@@ -11,6 +11,10 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # Includes pipefail, so a failing command before a pipe fails the step.
+        shell: bash
     env:
       DATABASE_URL: postgresql+psycopg://techresolve:techresolve@localhost:5432/techresolve
     steps:
@@ -29,7 +33,7 @@ jobs:
           pip install -r backend/requirements-dev.txt
       - name: Lint
         working-directory: backend
-        run: ruff check . && ruff format --check .
+        run: ruff check . ../evaluation --config pyproject.toml && ruff format --check . ../evaluation --config pyproject.toml
       - name: Create tables and check that migrations match the models
         working-directory: backend
         run: alembic upgrade head && alembic check
@@ -39,3 +43,5 @@ jobs:
       - name: Test
         working-directory: backend
         run: pytest
+      - name: Measure search quality
+        run: python evaluation/evaluate.py --min-recall 0.9 | tee "$GITHUB_STEP_SUMMARY"
