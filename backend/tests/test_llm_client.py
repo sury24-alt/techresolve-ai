@@ -57,13 +57,21 @@ def test_schema_meets_groq_strict_mode_rules(groq_replies):
         assert set(schema["required"]) == set(schema["properties"])
 
 
-def test_unusable_reply_is_tried_again_with_variation(groq_replies):
+def test_unusable_reply_is_tried_again_as_plain_text(groq_replies):
     requests = groq_replies(400, "")
 
     with pytest.raises(LLMError):
         client.complete("some-model", "", {}, Verdict)
 
-    assert [request["temperature"] for request in requests] == [0, 0.5]
+    assert ["response_format" in request for request in requests] == [True, False]
+    assert "is_supported" in requests[1]["messages"][0]["content"]
+
+
+def test_json_is_found_inside_plain_text(groq_replies):
+    reply = '{"reason": "ok", "is_supported": true, "is_safe": true}'
+    groq_replies(200, f"Here it is:\n```json\n{reply}\n```")
+
+    assert client.complete("some-model", "", {}, Verdict).is_supported
 
 
 @pytest.mark.parametrize(("status", "content"), [(429, ""), (500, ""), (200, ""), (200, "{}")])
