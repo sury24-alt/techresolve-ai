@@ -28,4 +28,6 @@ class ConversationMessage(Base):
     role: Mapped[str] = mapped_column(Text)
     content: Mapped[str] = mapped_column(Text)
     reply: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The employee's feedback on an assistant message. Empty until they give it.
+    helpful: Mapped[bool | None]
     created_at: Mapped[datetime] = created_at_column()

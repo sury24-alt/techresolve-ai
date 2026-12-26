@@ -49,5 +49,11 @@ class AssistantReply(BaseModel):
 
 class ChatResponse(AssistantReply):
     conversation_id: int
+    # Needed to send feedback on this reply.
+    message_id: int
     # Set when the reply led to a ticket, or belongs to one that is already open.
     ticket_id: int | None
+
+
+class Feedback(BaseModel):
+    helpful: bool

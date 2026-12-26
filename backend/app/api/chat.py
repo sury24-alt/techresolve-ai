@@ -6,10 +6,10 @@ from fastapi import APIRouter, HTTPException
 
 from app.api.dependencies import CurrentUser, Limit, Offset, SessionDep
 from app.llm.client import LLMError
-from app.schemas.chat import ChatRequest, ChatResponse
+from app.schemas.chat import ChatRequest, ChatResponse, Feedback
 from app.schemas.fields import Id
-from app.schemas.tickets import ConversationSummary, ConversationView
-from app.services import conversations
+from app.schemas.tickets import ConversationSummary, ConversationView, OwnConversationView
+from app.services import conversations, tickets
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["chat"])
@@ -38,8 +38,19 @@ def list_conversations(
 @router.get("/conversations/{conversation_id}")
 def get_conversation(
     conversation_id: Id, user: CurrentUser, session: SessionDep
-) -> ConversationView:
+) -> OwnConversationView:
     conversation = conversations.find_own(session, user, conversation_id)
     if conversation is None:
         raise HTTPException(404, "Conversation not found")
-    return conversation
+    ticket = tickets.find_open(session, conversation)
+    return OwnConversationView(
+        **ConversationView.model_validate(conversation).model_dump(),
+        open_ticket_id=ticket.id if ticket else None,
+    )
+
+
+@router.put("/messages/{message_id}/feedback", status_code=204)
+def give_feedback(message_id: Id, feedback: Feedback, user: CurrentUser, session: SessionDep):
+    """Say whether an AI reply helped. Sending it again replaces the earlier answer."""
+    if not conversations.save_feedback(session, user, message_id, feedback.helpful):
+        raise HTTPException(404, "Message not found")

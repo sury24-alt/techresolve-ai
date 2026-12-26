@@ -95,6 +95,8 @@ def test_forged_and_expired_tokens_are_rejected():
         ("POST", "/search"),
         ("GET", "/conversations"),
         ("GET", "/conversations/1"),
+        ("PUT", "/messages/1/feedback"),
+        ("GET", "/documents/KB-NET-001"),
         ("GET", "/tickets"),
         ("GET", "/tickets/1"),
         ("PATCH", "/tickets/1"),

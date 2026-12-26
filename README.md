@@ -2,13 +2,13 @@
 
 An agentic RAG IT helpdesk. An employee describes a problem, and the system finds the solution in the company's IT documents, answers with source citations, and escalates to a human when the evidence is weak.
 
-**Status:** in development. Search and the AI answer workflow are built. Login, roles and tickets work through the API. The web app comes next. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
+**Status:** in development. Search and the AI answer workflow are built. The web app covers login, chat with cited steps, tickets and roles. Deployment comes next. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
 
 **Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, Sentence Transformers, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
 
 ## Run it locally
 
-You need Git, Python 3.11 or newer, and Docker Desktop (running).
+You need Git, Python 3.11 or newer, Node.js 22.12 or newer, and Docker Desktop (running).
 
 1. Get the code and create your settings file.
 
@@ -56,13 +56,20 @@ You need Git, Python 3.11 or newer, and Docker Desktop (running).
 
 6. Open <http://localhost:8000/health>. You should see `"status": "ok"`. The interactive API docs are at <http://localhost:8000/docs>.
 
+7. Start the web app in a second terminal, and open <http://localhost:5173>.
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+The chat needs a free Groq API key. See [Try the assistant](#try-the-assistant).
+
 ## Create accounts
 
-Open <http://localhost:8000/docs>:
-
-1. Send your email and a password of at least 12 characters to `POST /auth/register`. New accounts have the `employee` role.
-2. Select **Authorize** at the top, and enter the email as the username and the password. The other endpoints now work.
-3. To make yourself an admin, run this from `backend/`. After that, admins can change other people's roles with `PATCH /users/{user_id}/role`.
+1. Select **Create an account** in the web app. New accounts have the `employee` role.
+2. To make yourself an admin, run this from `backend/`, and reload the web app. After that, you can change other people's roles on the **People** page.
 
    ```bash
    python -m app.set_role you@example.com admin
@@ -73,6 +80,8 @@ Open <http://localhost:8000/docs>:
 | `employee` | Chat, and see their own conversations and tickets |
 | `support` | Also see every ticket, and change its status, team, priority and assignee |
 | `admin` | Also list users and change their roles |
+
+To use the API without the web app, open <http://localhost:8000/docs>, select **Authorize**, and enter your email as the username and your password.
 
 ## Try the search
 
@@ -86,7 +95,7 @@ Each result has the document `id` to cite, the matching text, and a `similarity`
 
 ## Try the assistant
 
-Create a free API key at <https://console.groq.com>, set `GROQ_API_KEY` in `.env`, and restart the API. Then send this to `POST /chat`:
+Create a free API key at <https://console.groq.com>, set `GROQ_API_KEY` in `.env`, and restart the API. Then ask something in the web app, or send this to `POST /chat`:
 
 ```json
 { "message": "my vpn is not connecting from home" }
@@ -108,6 +117,8 @@ From `backend/`, with the virtual environment active the database running and th
 ```bash
 pytest
 ```
+
+For the web app, run `npm test` from `frontend/`.
 
 Use `pytest -m "not integration"` to skip the tests that need the database and the embedding model.
 
