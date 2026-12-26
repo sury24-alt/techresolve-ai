@@ -10,8 +10,10 @@ from app.models import DocumentChunk
 from app.rag.embeddings import embed
 from app.rag.reranker import relevance
 
-# How many results each search contributes, and how many are reranked.
+# How many results each search contributes.
 CANDIDATES = 20
+# How many of the combined results are reranked. This is the slowest step, so keep it small.
+RERANKED = 10
 # Standard constant for reciprocal rank fusion. It stops rank 1 from dominating.
 RRF_K = 60
 
@@ -29,7 +31,7 @@ def search(
     session: Session, query: str, category: str | None = None, limit: int = 5
 ) -> list[SearchResult]:
     semantic, keyword = find_candidates(session, query, category)
-    return rerank(query, fuse(semantic, keyword)[:CANDIDATES])[:limit]
+    return rerank(query, fuse(semantic, keyword)[:RERANKED])[:limit]
 
 
 def find_candidates(
