@@ -20,7 +20,8 @@ Decide in this order:
 
 1. escalation: check every escalation rule in the documents against what the person has already
    told you. If one applies now, fill this in and take the team and priority from that rule. Many
-   rules apply only after the steps have failed. Those do not apply until the person says so.
+   rules apply only after the steps have failed. Those do not apply until the person says so. A step
+   that the person tried before writing to you counts as failed if the problem is still there.
    If the documents do not cover the problem, escalate to the Service Desk. Otherwise use null.
 2. steps: list the steps from the documents that fit this situation, in order, in plain English.
    - Give each step the id of the document it comes from.

@@ -51,23 +51,30 @@ def complete(model: str, instructions: str, data: dict[str, Any], output: type[O
                 "schema": output.model_json_schema(),
             },
         },
+        "temperature": 0,
         "reasoning_effort": "low",
         # Includes hidden reasoning, so it is much more than the reply needs.
         "max_completion_tokens": 4000,
     }
     try:
         try:
-            return send(request, output, temperature=0)
+            return send(request, output)
         except (BadRequestError, ValidationError):
-            # Groq sometimes fails to produce the JSON. The same request at temperature 0 would
-            # likely fail again, so allow some variation.
-            return send(request, output, temperature=0.5)
+            # Groq's strict mode sometimes produces nothing at all, also when asked again. So ask
+            # for plain text in the same format. The reply is validated in both cases.
+            del request["response_format"]
+            request["messages"][0]["content"] += (
+                "\nReply with only one JSON object that matches this JSON schema:\n"
+                + json.dumps(output.model_json_schema())
+            )
+            return send(request, output)
     except (GroqError, ValidationError) as error:
         raise LLMError(f"{output.__name__} request failed: {type(error).__name__}") from error
 
 
-def send(request: dict[str, Any], output: type[Output], temperature: float) -> Output:
-    response = get_client().chat.completions.create(**request, temperature=temperature)
+def send(request: dict[str, Any], output: type[Output]) -> Output:
+    response = get_client().chat.completions.create(**request)
     # Postgres cannot store NUL characters, so remove them here, once for every reply.
     content = (response.choices[0].message.content or "").replace("\\u0000", "")
-    return output.model_validate_json(content)
+    # A plain text reply can have words or a code block around the JSON.
+    return output.model_validate_json(content[content.find("{") : content.rfind("}") + 1])
