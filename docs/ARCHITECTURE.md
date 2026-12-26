@@ -15,7 +15,7 @@ An employee reports an IT problem in plain language. The system classifies it, s
 | LangGraph workflow with Groq, `POST /chat` | Built, tested with the real LLM on 17 conversations |
 | Login, roles, saved conversations, tickets, audit log | Built |
 | Rate limiting, masking of sensitive data | Planned |
-| React frontend | Planned |
+| React web app, feedback on answers | Built |
 | Answer evaluation and deployment | Planned |
 
 ## Target design
@@ -85,6 +85,15 @@ The API saves each conversation, so the client sends only the new message. The A
 When the workflow escalates, the API opens a ticket automatically, because a person with a malware infection may not come back to confirm it. A conversation has at most one ticket that is not resolved. If the problem turns out to be more serious, that ticket moves to the new team and priority.
 
 Every change adds a row to `ticket_events` with the person, the old and new values, and an optional note. An empty person means that the AI made the change.
+
+## Web app
+
+`frontend/` is a React app. Employees chat, open cited documents, say whether an answer helped, and follow their tickets. Support works on all tickets, and admins manage roles.
+
+- All API calls go through `src/services/api.ts`, which adds the login token. If the API rejects the token, the app returns to the login page.
+- The app calls `/api/...` on its own address, and the server that hosts it forwards the calls to FastAPI. The browser sees one site, so no CORS settings are needed.
+- The token is in `localStorage`, so a script injected into the page could read it. React escapes all text, and the app never inserts raw HTML, which is the main protection against that.
+- Hidden buttons are only for convenience. The API checks every permission itself.
 
 ## Design decisions
 

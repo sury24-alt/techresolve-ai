@@ -21,7 +21,7 @@ def escalate(session: Session, conversation: Conversation, draft: TicketDraft) -
 
     The caller must lock the conversation and commit.
     """
-    ticket = find_open(session, conversation)
+    ticket = find_open(session, conversation, lock=True)
     if ticket is None:
         ticket = Ticket(
             conversation_id=conversation.id,
@@ -37,14 +37,14 @@ def escalate(session: Session, conversation: Conversation, draft: TicketDraft) -
     return ticket
 
 
-def find_open(session: Session, conversation: Conversation) -> Ticket | None:
-    return session.scalar(
+def find_open(session: Session, conversation: Conversation, lock: bool = False) -> Ticket | None:
+    query = (
         select(Ticket)
         .where(Ticket.conversation_id == conversation.id, Ticket.status != "resolved")
         .order_by(Ticket.id.desc())
         .limit(1)
-        .with_for_update()
     )
+    return session.scalar(query.with_for_update() if lock else query)
 
 
 def rank(priority: str) -> int:

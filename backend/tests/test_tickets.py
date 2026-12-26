@@ -36,7 +36,7 @@ class Person:
         body = {"json": json} if json else {}
         response = self.client.request(method, path, headers=self.headers, **body)
         assert response.status_code == expect, response.text
-        return response.json()
+        return response.json() if response.content else None
 
 
 @pytest.fixture
@@ -100,6 +100,19 @@ def test_conversation_is_saved_and_sent_to_the_ai(ai, ana):
     assert [item["title"] for item in ana.request("GET", "/conversations")] == ["slow laptop"]
 
 
+def test_feedback_is_saved_only_for_your_own_ai_replies(ai, ana, bob):
+    ai(ANSWER)
+    reply = ana.request("POST", "/chat", message="slow laptop")
+    path = f"/messages/{reply['message_id']}/feedback"
+
+    bob.request("PUT", path, expect=404, helpful=False)
+    ana.request("PUT", path, expect=204, helpful=True)
+
+    saved = ana.request("GET", f"/conversations/{reply['conversation_id']}")["messages"]
+    assert [message["helpful"] for message in saved] == [None, True]
+    ana.request("PUT", f"/messages/{saved[0]['id']}/feedback", expect=404, helpful=True)
+
+
 def test_nothing_is_saved_when_the_ai_fails(ai, ana):
     ai(LLMError("secret detail"))
 
@@ -116,6 +129,8 @@ def test_escalation_opens_one_ticket_per_conversation(ai, ana, ticket_id):
     )
 
     assert again["ticket_id"] == ticket_id
+    path = f"/conversations/{ticket['conversation_id']}"
+    assert ana.request("GET", path)["open_ticket_id"] == ticket_id
     assert len(ana.request("GET", "/tickets")) == 1
     assert ticket["status"] == "open"
     assert ticket["created_by"]["id"] == ana.id

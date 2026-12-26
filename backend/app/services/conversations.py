@@ -40,19 +40,17 @@ def reply_to(session: Session, user: User, request: ChatRequest) -> ChatResponse
         # Two messages sent at the same time must not open two tickets.
         session.refresh(conversation, with_for_update=True)
 
-    session.add_all(
-        [
-            ConversationMessage(
-                conversation_id=conversation.id, role="user", content=request.message
-            ),
-            ConversationMessage(
-                conversation_id=conversation.id,
-                role="assistant",
-                content=as_text(reply),
-                reply=reply.model_dump(),
-            ),
-        ]
+    question = ConversationMessage(
+        conversation_id=conversation.id, role="user", content=request.message
     )
+    answer = ConversationMessage(
+        conversation_id=conversation.id,
+        role="assistant",
+        content=as_text(reply),
+        reply=reply.model_dump(),
+    )
+    session.add_all([question, answer])
+    session.flush()
     if reply.ticket_draft:
         ticket = tickets.escalate(session, conversation, reply.ticket_draft)
     else:
@@ -61,6 +59,7 @@ def reply_to(session: Session, user: User, request: ChatRequest) -> ChatResponse
     response = ChatResponse(
         **reply.model_dump(),
         conversation_id=conversation.id,
+        message_id=answer.id,
         ticket_id=ticket.id if ticket else None,
     )
     session.commit()
@@ -91,3 +90,21 @@ def find_own(session: Session, user: User, conversation_id: int) -> Conversation
             Conversation.id == conversation_id, Conversation.user_id == user.id
         )
     )
+
+
+def save_feedback(session: Session, user: User, message_id: int, helpful: bool) -> bool:
+    """Record whether an AI reply helped. Returns False if the user has no such reply."""
+    message = session.scalar(
+        select(ConversationMessage)
+        .join(Conversation, Conversation.id == ConversationMessage.conversation_id)
+        .where(
+            ConversationMessage.id == message_id,
+            ConversationMessage.role == "assistant",
+            Conversation.user_id == user.id,
+        )
+    )
+    if message is None:
+        return False
+    message.helpful = helpful
+    session.commit()
+    return True

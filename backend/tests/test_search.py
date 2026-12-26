@@ -71,6 +71,20 @@ def test_special_characters_are_safe(search, query):
 
 
 @pytest.mark.integration
+def test_cited_document_can_be_opened(client, search):
+    document = client.get("/documents/KB-NET-001").json()
+
+    assert document["title"] == "VPN connection fails or keeps dropping"
+    assert [section["heading"] for section in document["sections"]] == [
+        "Symptoms",
+        "Steps",
+        "Escalation rule",
+    ]
+    assert document["sections"][1]["content"].count("\n") == 6
+    assert client.get("/documents/KB-NOPE").status_code == 404
+
+
+@pytest.mark.integration
 def test_ingesting_again_does_not_duplicate(session):
     count = ingest(session)
 

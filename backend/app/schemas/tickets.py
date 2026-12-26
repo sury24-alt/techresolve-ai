@@ -13,10 +13,12 @@ TicketStatus = Literal["open", "in_progress", "resolved"]
 class MessageView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    id: int
     role: Literal["user", "assistant"]
     content: str
     # The full reply with steps and sources. Only assistant messages have one.
     reply: AssistantReply | None
+    helpful: bool | None
     created_at: datetime
 
 
@@ -30,6 +32,11 @@ class ConversationSummary(BaseModel):
 
 class ConversationView(ConversationSummary):
     messages: list[MessageView]
+
+
+class OwnConversationView(ConversationView):
+    # The ticket that is not resolved yet, if there is one.
+    open_ticket_id: int | None
 
 
 class TicketSummary(BaseModel):
