@@ -9,6 +9,7 @@ type Handler = (body: unknown) => { status?: number; body?: unknown };
 
 /** Answers API calls from a table such as { "GET /tickets/1": () => ({ body: ... }) }. */
 function fakeApi(routes: Record<string, Handler>) {
+  routes = { "GET /live": () => ({ body: {} }), ...routes };
   const calls: { route: string; body: unknown; headers: Headers }[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const route = `${init.method} ${url.replace(/^\/api/, "")}`;

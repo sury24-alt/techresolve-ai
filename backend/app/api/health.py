@@ -12,6 +12,13 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["health"])
 
 
+@router.get("/live")
+def live() -> dict[str, str]:
+    """Say that the API runs. The hosting platform checks this every few seconds, and restarts
+    the API if it fails, so it must not depend on the database."""
+    return {"status": "ok"}
+
+
 @router.get("/health", responses={503: {"model": HealthResponse}})
 def health(response: Response) -> HealthResponse:
     """Return 200 when Postgres and pgvector are ready, otherwise 503."""

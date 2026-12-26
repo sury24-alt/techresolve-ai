@@ -1,24 +1,26 @@
 """Turns text into vectors, so that texts with a similar meaning end up close together."""
 
-from __future__ import annotations
-
 from functools import lru_cache
-from typing import TYPE_CHECKING
+
+import numpy as np
 
 from app.config import settings
+from app.rag.onnx_model import OnnxModel
 
-if TYPE_CHECKING:
-    from sentence_transformers import SentenceTransformer
+# The model was trained on short texts and ignores anything after this.
+MAX_TOKENS = 256
 
 
 @lru_cache(maxsize=1)
-def get_model() -> SentenceTransformer:
-    """Load the model once. The first call downloads about 90 MB."""
-    # Imported here because it takes seconds, and /health should not wait for it.
-    from sentence_transformers import SentenceTransformer
-
-    return SentenceTransformer(settings.embedding_model)
+def get_model() -> OnnxModel:
+    return OnnxModel(settings.embedding_model, MAX_TOKENS)
 
 
 def embed(texts: list[str]) -> list[list[float]]:
-    return get_model().encode(texts, normalize_embeddings=True).tolist()
+    vectors = []
+    for token_vectors, mask in get_model().run(texts):
+        # The vector of a text is the average of its token vectors, without the padding.
+        weights = mask[:, :, None]
+        average = (token_vectors * weights).sum(axis=1) / weights.sum(axis=1)
+        vectors.append(average / np.linalg.norm(average, axis=1, keepdims=True))
+    return np.concatenate(vectors).tolist()

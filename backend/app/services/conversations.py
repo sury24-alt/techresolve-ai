@@ -1,8 +1,11 @@
 """Conversations: runs the AI workflow and saves what was said."""
 
-from sqlalchemy import select
+from datetime import timedelta
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import Conversation, ConversationMessage, User
 from app.schemas.chat import AssistantReply, ChatRequest, ChatResponse, Message
 from app.services import tickets
@@ -17,8 +20,15 @@ class ConversationNotFoundError(Exception):
     pass
 
 
+class DailyLimitError(Exception):
+    pass
+
+
 def reply_to(session: Session, user: User, request: ChatRequest) -> ChatResponse:
     """Answer a message. Nothing is saved if the AI fails, so the user can send it again."""
+    if count_last_day(session, user) >= settings.chat_messages_per_day:
+        raise DailyLimitError
+
     conversation = None
     history = []
     if request.conversation_id is not None:
@@ -64,6 +74,19 @@ def reply_to(session: Session, user: User, request: ChatRequest) -> ChatResponse
     )
     session.commit()
     return response
+
+
+def count_last_day(session: Session, user: User) -> int:
+    """Count the user's messages in the database, so that a restart does not reset the limit."""
+    return session.scalar(
+        select(func.count(ConversationMessage.id))
+        .join(Conversation, Conversation.id == ConversationMessage.conversation_id)
+        .where(
+            Conversation.user_id == user.id,
+            ConversationMessage.role == "user",
+            ConversationMessage.created_at > func.now() - timedelta(days=1),
+        )
+    )
 
 
 def as_text(reply: AssistantReply) -> str:

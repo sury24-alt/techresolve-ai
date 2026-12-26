@@ -1,4 +1,5 @@
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
+import { SlowServerNote } from "../components/SlowServerNote";
 import { ApiError, api, setSessionEndHandler, token } from "../services/api";
 import type { User } from "../types/api";
 
@@ -60,7 +61,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await login(email, password);
   }
 
-  if (state === "checking") return <p className="p-8 text-center text-slate-600">Loading…</p>;
+  if (state === "checking") {
+    return (
+      <div className="p-8 text-center text-slate-600">
+        <p>Loading…</p>
+        <SlowServerNote />
+      </div>
+    );
+  }
   if (state === "unreachable") {
     return (
       <div className="p-8 text-center">

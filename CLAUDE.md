@@ -31,7 +31,7 @@ Run from the repo root with the virtual environment active:
 
 - Routes in `app/api` stay thin. Business logic goes in `app/services`.
 - Read configuration only through `app/config.py`. Add new variables to `.env.example`.
-- Every route except `/health`, register and login needs `CurrentUser`, `SupportUser` or `AdminUser` from `app/api/dependencies.py`. Add new routes to the login test in `tests/test_auth.py`.
+- Every route except `/health`, `/live`, register and login needs `CurrentUser`, `SupportUser` or `AdminUser` from `app/api/dependencies.py`. Add new routes to the login test in `tests/test_auth.py`.
 - Return 404, not 403, for another person's ticket or conversation.
 - Change tickets only through `app/services/tickets.py`, so that every change is in the history.
 - Call the LLM only through `app/llm`, so that the provider can be swapped.
