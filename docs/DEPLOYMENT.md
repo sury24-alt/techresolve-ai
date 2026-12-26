@@ -43,6 +43,6 @@ When CI passes on `main`, the Deploy workflow updates the tables and the knowled
 ## Limits of the free plans
 
 - Render stops the API after 15 minutes without visitors. The next visit takes about a minute, and the web app explains the wait. Open the app shortly before you show it to someone.
-- The API has 512 MB of memory. That is why the models run as 8-bit ONNX files and not with PyTorch.
+- The API has 512 MB of memory and a tenth of a processor. That is why the models run as 8-bit ONNX files and not with PyTorch. A search takes about 5 seconds there, and the LLM needs a few more.
 - Groq allows about 100 requests a day for the larger model, which is enough for about 50 questions. One person can send 25 a day.
 - The request limits are kept in memory, so they reset when the API restarts. The daily limit is counted in the database.

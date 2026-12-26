@@ -122,7 +122,7 @@ Use `pytest -m "not integration"` to skip the tests that need the database and t
 
 ## Search quality
 
-On 50 test questions, the right document is in the top five results 98% of the time (Recall@5) and first 90% of the time (Hit@1). See [the evaluation](evaluation/README.md) for the method, a comparison of search methods and the limits of these numbers.
+On 50 test questions, the right document is always in the top five results (Recall@5 of 100%) and first 92% of the time (Hit@1). See [the evaluation](evaluation/README.md) for the method, a comparison of search methods and the limits of these numbers. The questions were written by the author of the documents, so expect lower numbers in real use.
 
 ## Common problems
 
