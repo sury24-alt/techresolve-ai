@@ -16,24 +16,23 @@ MAX_QUERY_LENGTH = 500
 
 def retrieval(state: State, runtime: Runtime[Context]) -> State:
     session = runtime.context.session
-    query = state["triage"].search_query.replace("\x00", "")[:MAX_QUERY_LENGTH]
+    query = state["triage"].search_query[:MAX_QUERY_LENGTH]
     results = retriever.search(session, query)
     if not results or max(result.similarity for result in results) < MIN_SIMILARITY:
         return {"evidence": [], "problem": "The knowledge base has no document about this."}
 
-    chunks = [result.chunk for result in results]
-    # Search may return only the steps of a document. Always add its escalation rule, so the
-    # next step knows when a human must take over.
-    rules = session.scalars(
+    # Small chunks are good for finding a document, but the answer needs all of it. Otherwise a
+    # safety step or the escalation rule could be missing. dict.fromkeys keeps the rank order.
+    document_ids = list(dict.fromkeys(result.chunk.document_id for result in results))
+    chunks = session.scalars(
         select(DocumentChunk)
-        .where(DocumentChunk.document_id.in_({chunk.document_id for chunk in chunks}))
-        .where(DocumentChunk.section == "Escalation rule")
-        .order_by(DocumentChunk.id)
+        .where(DocumentChunk.document_id.in_(document_ids))
+        .order_by(DocumentChunk.position)
     )
-    unique = {chunk.id: chunk for chunk in [*chunks, *rules]}
+    ranked = sorted(chunks, key=lambda chunk: document_ids.index(chunk.document_id))
     return {
         "evidence": [
             Evidence(chunk.document_id, chunk.title, chunk.section, chunk.content)
-            for chunk in unique.values()
+            for chunk in ranked
         ]
     }

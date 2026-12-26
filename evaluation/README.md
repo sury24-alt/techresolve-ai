@@ -1,6 +1,6 @@
 # Evaluation
 
-This folder measures search quality with `evaluate.py`. It also has `evaluate_answers.py`, which runs the conversations in `scenarios.json` through the whole workflow with the real LLM. There are no results for the second one yet.
+This folder measures search quality with `evaluate.py`. It also has `evaluate_answers.py`, which runs the conversations in `scenarios.json` through the whole workflow with the real LLM.
 
 ## Search quality
 
@@ -22,23 +22,47 @@ CI runs this on every pull request and fails if Recall@5 drops below 0.9.
 
 ### Results
 
-Measured on GitHub Actions, 25 December 2026:
+Measured on GitHub Actions, 26 December 2026, with the 8-bit ONNX models:
 
 | Method | Hit@1 | Recall@5 | MRR |
 | --- | --- | --- | --- |
-| Semantic only | 0.920 | 0.960 | 0.940 |
+| Semantic only | 0.880 | 0.980 | 0.918 |
 | Keyword only | 0.700 | 0.800 | 0.724 |
-| Hybrid | 0.820 | 0.960 | 0.874 |
-| Hybrid + reranking (used by the app) | 0.900 | 0.980 | 0.929 |
+| Hybrid | 0.820 | 0.980 | 0.877 |
+| Hybrid + reranking (used by the app) | 0.920 | 0.980 | 0.942 |
 
-Search took 19 ms per question on average, and reranking added 562 ms.
+The 8-bit models round differently on different processors, so results vary slightly between runs. Another run of the same code gave semantic search 0.920, 0.980 and 0.938, and hybrid search with reranking 0.920, 1.000 and 0.946. The table shows the lower run.
+
+Search took 12 to 16 ms per question on average, and reranking added 186 to 260 ms.
+
+CI also runs the production image with the limits of the free server, which are 512 MB of memory and 0.1 of a processor. There it was ready after 20 seconds, used 229 MB after a few searches, and took 4 to 5 seconds per search.
 
 ### What the results show
 
-- Keyword search is weak on full sentences, because common words such as "email" count as much as rare ones such as "5.2.2". Fusing it with semantic search lowered Hit@1 from 0.92 to 0.82.
-- Reranking recovers most of that loss and has the best Recall@5. Its lead over semantic search alone is one question out of 50, which is too small to call a real improvement.
+- Keyword search is weak on full sentences, because common words such as "email" count as much as rare ones such as "5.2.2". Fusing it with semantic search lowered Hit@1 in every run.
+- Reranking recovers that loss. Its lead over semantic search alone is at most two questions out of 50, which is too small to call a real improvement.
+- Two changes made reranking faster without lowering the scores: 8-bit models instead of the full-size PyTorch models, which scored 0.900, 0.980 and 0.929, and reranking 10 results instead of 20.
 - With one right document per question, each question is worth 0.02.
 
 ### Limits
 
-The questions and the documents were written by the same author, and the knowledge base is small. Expect lower numbers with real employee questions.
+The questions and the documents were written by the same author, and the knowledge base is small. The number of reranked results was also chosen with these questions. Expect lower numbers with real employee questions.
+
+## Answers
+
+`evaluate_answers.py` checks the outcome, the cited document and the team for each scenario. It does not judge the wording, so read the printed answers too. Start it from the "Answer evaluation" workflow in the Actions tab, or run it locally with `GROQ_API_KEY` set.
+
+Runs on 25 December 2026, while the prompts were being improved:
+
+| Version | Passed |
+| --- | --- |
+| First prompts | 6 of 12 |
+| Escalate first, then steps, then questions | 14 of 17 |
+| Whole documents instead of chunks | 10 of 17, because Groq returned no JSON for five checks |
+
+Moving the check to the larger model did not fix that, so its reply format was simplified and a failed reply is now tried once more. The complete set has not been run on that final version yet, so do not quote a pass rate.
+
+Known weak spots:
+
+- "Still slow after two restarts" gets the normal steps again, although the escalation rule applies.
+- A coffee machine problem gets a follow-up question instead of an escalation.

@@ -2,13 +2,13 @@
 
 An agentic RAG IT helpdesk. An employee describes a problem, and the system finds the solution in the company's IT documents, answers with source citations, and escalates to a human when the evidence is weak.
 
-**Status:** in development. Search and the AI answer workflow are built. Tickets, login and the web app come next. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
+**Status:** in development. Search and the AI answer workflow are built. The web app covers login, chat with cited steps, tickets and roles. See [the deployment guide](docs/DEPLOYMENT.md) to put it online, and [the architecture](docs/ARCHITECTURE.md) for the design and progress.
 
-**Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, Sentence Transformers, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
+**Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, ONNX Runtime, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
 
 ## Run it locally
 
-You need Git, Python 3.11 or newer, and Docker Desktop (running).
+You need Git, Python 3.11 or newer, Node.js 22.12 or newer, and Docker Desktop (running).
 
 1. Get the code and create your settings file.
 
@@ -16,6 +16,12 @@ You need Git, Python 3.11 or newer, and Docker Desktop (running).
    git clone https://github.com/sury24-alt/techresolve-ai.git
    cd techresolve-ai
    cp .env.example .env
+   ```
+
+   Open `.env` and set `JWT_SECRET` to a random value. The app does not start without it. To generate one, run:
+
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
    ```
 
 2. Start the database.
@@ -33,9 +39,7 @@ You need Git, Python 3.11 or newer, and Docker Desktop (running).
    pip install -r requirements-dev.txt
    ```
 
-   On Linux, run `pip install torch --index-url https://download.pytorch.org/whl/cpu` first. The default Linux build includes several gigabytes of GPU files.
-
-4. Create the tables and load the knowledge base. The first run downloads the embedding model (about 90 MB).
+4. Create the tables and load the knowledge base. The first run downloads the embedding model (about 23 MB).
 
    ```bash
    alembic upgrade head
@@ -50,6 +54,33 @@ You need Git, Python 3.11 or newer, and Docker Desktop (running).
 
 6. Open <http://localhost:8000/health>. You should see `"status": "ok"`. The interactive API docs are at <http://localhost:8000/docs>.
 
+7. Start the web app in a second terminal, and open <http://localhost:5173>.
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+The chat needs a free Groq API key. See [Try the assistant](#try-the-assistant).
+
+## Create accounts
+
+1. Select **Create an account** in the web app. New accounts have the `employee` role.
+2. To make yourself an admin, run this from `backend/`, and reload the web app. After that, you can change other people's roles on the **People** page.
+
+   ```bash
+   python -m app.set_role you@example.com admin
+   ```
+
+| Role | Can do |
+| --- | --- |
+| `employee` | Chat, and see their own conversations and tickets |
+| `support` | Also see every ticket, and change its status, team, priority and assignee |
+| `admin` | Also list users and change their roles |
+
+To use the API without the web app, open <http://localhost:8000/docs>, select **Authorize**, and enter your email as the username and your password.
+
 ## Try the search
 
 Open <http://localhost:8000/docs>, choose `POST /search`, select **Try it out**, and send:
@@ -58,26 +89,24 @@ Open <http://localhost:8000/docs>, choose `POST /search`, select **Try it out**,
 { "query": "my vpn is not connecting from home" }
 ```
 
-Each result has the document `id` to cite, the matching text, and a `similarity` that shows how strong the match is. The first search is slow, because it downloads and loads the reranking model (about 90 MB). Run `python -m app.rag.ingestion` again whenever you change a document.
+Each result has the document `id` to cite, the matching text, and a `similarity` that shows how strong the match is. The first search is slow, because it downloads and loads the reranking model (about 23 MB). Run `python -m app.rag.ingestion` again whenever you change a document.
 
 ## Try the assistant
 
-Create a free API key at <https://console.groq.com>, set `GROQ_API_KEY` in `.env`, and restart the API. Then send this to `POST /chat`:
+Create a free API key at <https://console.groq.com>, set `GROQ_API_KEY` in `.env`, and restart the API. Then ask something in the web app, or send this to `POST /chat`:
 
 ```json
-{ "messages": [{ "role": "user", "content": "my vpn is not connecting from home" }] }
+{ "message": "my vpn is not connecting from home" }
 ```
 
 The `outcome` is one of:
 
 - `answer`: steps, each with the id of the document it comes from.
-- `follow_up`: a question. Send the whole conversation again with the question as an `assistant` message and your reply as a `user` message.
-- `escalate`: a draft ticket for a human, sometimes with steps to take right now. Tickets are not saved yet.
+- `follow_up`: a question. Send your reply with the `conversation_id` from the response.
+- `escalate`: a human must take over, so a ticket was opened. `ticket_id` is its number in `GET /tickets/{ticket_id}`. The reply sometimes has steps to take right now.
 - `out_of_scope`: the request is not about IT.
 
-The free Groq plan is rate limited. If it is exhausted, or the key is missing, `/chat` returns 503.
-
-The JWT secret in `.env` can stay empty for now.
+The free Groq plan is rate limited. If it is exhausted, or the key is missing, `/chat` returns 503. Each person can send 6 messages a minute and 25 a day.
 
 ## Run the tests
 
@@ -87,11 +116,13 @@ From `backend/`, with the virtual environment active the database running and th
 pytest
 ```
 
+For the web app, run `npm test` from `frontend/`.
+
 Use `pytest -m "not integration"` to skip the tests that need the database and the embedding model.
 
 ## Search quality
 
-On 50 test questions, the right document is in the top five results 98% of the time (Recall@5) and first 90% of the time (Hit@1). See [the evaluation](evaluation/README.md) for the method, a comparison of search methods and the limits of these numbers.
+On 50 test questions, the right document is in the top five results 98% of the time (Recall@5) and first 92% of the time (Hit@1). See [the evaluation](evaluation/README.md) for the method, a comparison of search methods and the limits of these numbers. The questions were written by the author of the documents, so expect lower numbers in real use.
 
 ## Common problems
 

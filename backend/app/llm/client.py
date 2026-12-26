@@ -4,7 +4,7 @@ import json
 from functools import lru_cache
 from typing import Any, TypeVar
 
-from groq import Groq, GroqError
+from groq import BadRequestError, Groq, GroqError
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.config import settings
@@ -37,25 +37,37 @@ def complete(model: str, instructions: str, data: dict[str, Any], output: type[O
     Untrusted text belongs in data and never in instructions. It is sent as JSON, so it
     cannot imitate the end of the data section.
     """
-    try:
-        response = get_client().chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": instructions},
-                {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
-            ],
-            response_format={
-                "type": "json_schema",
-                "json_schema": {
-                    "name": output.__name__,
-                    "strict": True,
-                    "schema": output.model_json_schema(),
-                },
+    request = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": instructions},
+            {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
+        ],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": output.__name__,
+                "strict": True,
+                "schema": output.model_json_schema(),
             },
-            temperature=0,
-            reasoning_effort="low",
-            max_completion_tokens=2000,
-        )
-        return output.model_validate_json(response.choices[0].message.content or "")
+        },
+        "reasoning_effort": "low",
+        # Includes hidden reasoning, so it is much more than the reply needs.
+        "max_completion_tokens": 4000,
+    }
+    try:
+        try:
+            return send(request, output, temperature=0)
+        except (BadRequestError, ValidationError):
+            # Groq sometimes fails to produce the JSON. The same request at temperature 0 would
+            # likely fail again, so allow some variation.
+            return send(request, output, temperature=0.5)
     except (GroqError, ValidationError) as error:
         raise LLMError(f"{output.__name__} request failed: {type(error).__name__}") from error
+
+
+def send(request: dict[str, Any], output: type[Output], temperature: float) -> Output:
+    response = get_client().chat.completions.create(**request, temperature=temperature)
+    # Postgres cannot store NUL characters, so remove them here, once for every reply.
+    content = (response.choices[0].message.content or "").replace("\\u0000", "")
+    return output.model_validate_json(content)

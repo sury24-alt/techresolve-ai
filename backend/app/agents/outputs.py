@@ -26,12 +26,14 @@ class Escalation(LLMOutput):
 
 
 class Diagnosis(LLMOutput):
+    # The LLM fills these in from top to bottom, so the most urgent decision comes first.
+    escalation: Escalation | None
     steps: list[DraftStep]
     follow_up_question: str | None
-    escalation: Escalation | None
 
 
 class Verdict(LLMOutput):
-    unsupported_steps: list[int] = Field(description="Numbers of steps the documents do not back.")
-    is_safe: bool
+    # The reason comes first, so that the LLM explains before it decides.
     reason: str
+    is_supported: bool
+    is_safe: bool

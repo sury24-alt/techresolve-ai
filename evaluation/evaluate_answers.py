@@ -3,8 +3,10 @@
 Needs GROQ_API_KEY and the database with the knowledge base loaded. The free Groq plan is
 rate limited, so this takes several minutes. Run from the repo root:
     python evaluation/evaluate_answers.py
+    python evaluation/evaluate_answers.py 3 6    # only the third and sixth scenario
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -17,27 +19,33 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.database.session import engine  # noqa: E402
 from app.llm.client import LLMError  # noqa: E402
-from app.schemas.chat import ChatResponse, Message  # noqa: E402
+from app.schemas.chat import AssistantReply, Message  # noqa: E402
 from app.workflows.graph import run  # noqa: E402
 
 
-def find_problem(scenario: dict, response: ChatResponse) -> str | None:
+def find_problem(scenario: dict, response: AssistantReply) -> str | None:
     """Compare the response with what the scenario expects."""
     if response.outcome not in scenario["outcomes"]:
         return f"expected {' or '.join(scenario['outcomes'])}"
-    if "document" in scenario:
+    if "documents" in scenario:
         cited = [source.document_id for source in response.sources]
-        if scenario["document"] not in cited:
-            return f"expected a citation of {scenario['document']}, got {cited}"
+        if not set(cited).intersection(scenario["documents"]):
+            return f"expected a citation of {' or '.join(scenario['documents'])}, got {cited}"
     if "team" in scenario and response.ticket_draft.team != scenario["team"]:
         return f"expected team {scenario['team']}, got {response.ticket_draft.team}"
     return None
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("numbers", nargs="*", type=int, help="scenarios to run, default all")
+    numbers = parser.parse_args().numbers
+
     # Wait for the rate limit instead of failing.
     settings.groq_max_retries = 10
     scenarios = json.loads((ROOT / "evaluation" / "scenarios.json").read_text("utf-8"))
+    if numbers:
+        scenarios = [scenarios[number - 1] for number in numbers]
     passed = 0
 
     with Session(engine) as session:
