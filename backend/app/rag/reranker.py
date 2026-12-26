@@ -1,22 +1,18 @@
 """Scores search results again with a slower, more accurate model."""
 
-from __future__ import annotations
-
 from functools import lru_cache
-from typing import TYPE_CHECKING
+
+import numpy as np
 
 from app.config import settings
+from app.rag.onnx_model import OnnxModel
 
-if TYPE_CHECKING:
-    from sentence_transformers import CrossEncoder
+MAX_TOKENS = 512
 
 
 @lru_cache(maxsize=1)
-def get_model() -> CrossEncoder:
-    """Load the model once. The first call downloads about 90 MB."""
-    from sentence_transformers import CrossEncoder
-
-    return CrossEncoder(settings.reranker_model)
+def get_model() -> OnnxModel:
+    return OnnxModel(settings.reranker_model, MAX_TOKENS)
 
 
 def relevance(query: str, texts: list[str]) -> list[float]:
@@ -25,4 +21,5 @@ def relevance(query: str, texts: list[str]) -> list[float]:
     The embedding model reads the query and the text separately. This model reads them
     together, which is more accurate but too slow to run on every chunk.
     """
-    return get_model().predict([(query, text) for text in texts]).tolist()
+    results = get_model().run([(query, text) for text in texts])
+    return np.concatenate([scores[:, 0] for scores, _ in results]).tolist()

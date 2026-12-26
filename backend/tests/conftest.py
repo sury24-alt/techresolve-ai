@@ -12,8 +12,16 @@ os.environ.setdefault("JWT_SECRET", "test-secret-that-is-long-enough-for-hs256")
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
+from app.api import auth, chat  # noqa: E402
 from app.database.session import engine, get_session  # noqa: E402
 from app.main import app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def no_earlier_attempts():
+    """Rate limits count across requests, so clear them between tests."""
+    for limit in (auth.failed_logins, auth.registrations, chat.messages):
+        limit.events.clear()
 
 
 @pytest.fixture

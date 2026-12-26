@@ -1,10 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { ErrorNote } from "../components/ErrorNote";
+import { SlowServerNote } from "../components/SlowServerNote";
 import { useAuth } from "../hooks/useAuth";
+import { useApi } from "../hooks/useApi";
 import { messageOf } from "../services/api";
 
 export function LoginPage() {
   const { login, register } = useAuth();
+  // Wakes a sleeping server while the person is still typing.
+  const { loading: isStarting } = useApi("/live");
   const [isNew, setIsNew] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -51,6 +55,7 @@ export function LoginPage() {
           )}
         </label>
         <ErrorNote message={error} />
+        {isStarting && <SlowServerNote />}
         <button className="button w-full" disabled={busy}>
           {isNew ? "Create account" : "Log in"}
         </button>

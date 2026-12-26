@@ -42,6 +42,17 @@ def test_wrong_password_and_unknown_email_look_the_same(client, account):
 
 
 @pytest.mark.integration
+def test_guessing_a_password_is_stopped(client, account):
+    for _ in range(10):
+        assert login(client, password="wrong password").status_code == 401
+
+    # The right password no longer helps, in any letter case of the email.
+    assert login(client).status_code == 429
+    assert login(client, email="ANA@corp.com").status_code == 429
+    assert login(client, email="bob@corp.com").status_code == 401
+
+
+@pytest.mark.integration
 def test_one_account_per_email_in_any_letter_case(client, account):
     response = client.post("/auth/register", json={"email": "ANA@CORP.COM", "password": PASSWORD})
 
@@ -67,6 +78,13 @@ def test_app_refuses_a_weak_secret_without_printing_it():
         Settings(jwt_secret="hunter2")
 
     assert "hunter2" not in str(error.value)
+
+
+@pytest.mark.parametrize("scheme", ["postgres", "postgresql", "postgresql+psycopg"])
+def test_database_url_gets_the_driver_name(scheme):
+    url = Settings(database_url=f"{scheme}://user:pass@host/db").database_url
+
+    assert url == "postgresql+psycopg://user:pass@host/db"
 
 
 def test_short_password_is_rejected(client):

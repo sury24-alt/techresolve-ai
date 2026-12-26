@@ -9,19 +9,27 @@ from app.llm.client import LLMError
 from app.schemas.chat import ChatRequest, ChatResponse, Feedback
 from app.schemas.fields import Id
 from app.schemas.tickets import ConversationSummary, ConversationView, OwnConversationView
+from app.security.rate_limit import RateLimit
 from app.services import conversations, tickets
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["chat"])
+messages = RateLimit(limit=6, minutes=1)
 
 
 @router.post("/chat", responses={503: {"description": "The AI service is unavailable"}})
 def chat(request: ChatRequest, user: CurrentUser, session: SessionDep) -> ChatResponse:
     """Answer with cited steps, ask a follow-up question, or open a ticket for a human."""
+    messages.check(user.id)
+    messages.add(user.id)
     try:
         return conversations.reply_to(session, user, request)
     except conversations.ConversationNotFoundError as error:
         raise HTTPException(404, "Conversation not found") from error
+    except conversations.DailyLimitError as error:
+        raise HTTPException(
+            429, "You reached the daily limit for AI answers. Try again tomorrow."
+        ) from error
     except LLMError as error:
         logger.exception("The helpdesk workflow failed")
         raise HTTPException(503, "The AI service is unavailable. Try again in a minute.") from error

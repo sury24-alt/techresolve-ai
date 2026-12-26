@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.models import User
 from app.schemas.users import Registration
-from app.security.passwords import hasher, verify_password
+from app.security.passwords import hash_password, verify_password
 
 
 class EmailTakenError(Exception):
@@ -17,7 +17,7 @@ def register(session: Session, registration: Registration) -> User:
     """Create an employee account. Only an admin can give someone a higher role."""
     user = User(
         email=registration.email,
-        password_hash=hasher.hash(registration.password),
+        password_hash=hash_password(registration.password),
         role="employee",
     )
     session.add(user)

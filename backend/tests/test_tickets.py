@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.config import settings
 from app.llm.client import LLMError
 from app.models import User
 from app.schemas.chat import AssistantReply, Source, Step, TicketDraft
@@ -111,6 +112,19 @@ def test_feedback_is_saved_only_for_your_own_ai_replies(ai, ana, bob):
     saved = ana.request("GET", f"/conversations/{reply['conversation_id']}")["messages"]
     assert [message["helpful"] for message in saved] == [None, True]
     ana.request("PUT", f"/messages/{saved[0]['id']}/feedback", expect=404, helpful=True)
+
+
+def test_chat_limits(ai, ana, bob, monkeypatch):
+    ai(ANSWER)
+    monkeypatch.setattr(settings, "chat_messages_per_day", 2)
+    for _ in range(2):
+        ana.request("POST", "/chat", message="slow laptop")
+    assert "daily limit" in ana.request("POST", "/chat", expect=429, message="again")["detail"]
+
+    monkeypatch.setattr(settings, "chat_messages_per_day", 100)
+    for _ in range(6):
+        bob.request("POST", "/chat", message="slow laptop")
+    assert "Too many" in bob.request("POST", "/chat", expect=429, message="again")["detail"]
 
 
 def test_nothing_is_saved_when_the_ai_fails(ai, ana):

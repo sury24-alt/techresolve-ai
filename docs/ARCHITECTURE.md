@@ -14,9 +14,10 @@ An employee reports an IT problem in plain language. The system classifies it, s
 | Reranking and the 50-question search evaluation | Built |
 | LangGraph workflow with Groq, `POST /chat` | Built, tested with the real LLM on 17 conversations |
 | Login, roles, saved conversations, tickets, audit log | Built |
-| Rate limiting, masking of sensitive data | Planned |
+| Rate limiting | Built |
 | React web app, feedback on answers | Built |
-| Answer evaluation and deployment | Planned |
+| Docker image, deploy workflow, settings for Render and Vercel | Built. See [the deployment guide](DEPLOYMENT.md) |
+| Masking of sensitive data | Planned |
 
 ## Target design
 
@@ -54,6 +55,8 @@ flowchart TD
 
 Each result also carries its cosine similarity. The reranking score only orders results, so the similarity is what later steps can use to detect weak evidence.
 
+Both models run as 8-bit ONNX files with ONNX Runtime. PyTorch alone would use more memory than the free server has.
+
 There is no vector index yet. With about 100 chunks an exact scan is fast and never misses a match.
 
 ## Answer workflow
@@ -79,6 +82,16 @@ The API saves each conversation, so the client sends only the new message. The A
 **Tokens** are JWTs, signed with `JWT_SECRET` and valid for eight hours. A token holds only the user id. The role is read from the database on each request, so a role change works immediately.
 
 **Roles** are `employee`, `support` and `admin`. Anyone can register, but only as an employee. Someone else's ticket or conversation gives 404, the same as one that does not exist.
+
+**Limits** stop password guessing and protect the small Groq quota:
+
+| Action | Limit |
+| --- | --- |
+| Failed logins | 10 per account in 15 minutes |
+| New accounts | 20 per hour in total |
+| Chat messages | 6 a minute and 25 a day per person |
+
+The daily limit is counted in the database. The others are kept in memory, which works because one API process runs. With several processes they would move to a shared store such as Redis.
 
 ## Tickets
 
@@ -107,6 +120,8 @@ Every change adds a row to `ticket_events` with the person, the old and new valu
 
 **Structured documents.** Every knowledge base file has the same front matter and sections, so ingestion can split by section and filter by category.
 
-## Health check
+## Health checks
 
-`GET /health` returns 200 only when Postgres answers and the `vector` extension is installed. Otherwise it returns 503, so a hosting platform can detect the failure. Error details go to the log and not to the caller.
+`GET /health` returns 200 only when Postgres answers and the `vector` extension is installed. Otherwise it returns 503, so a monitoring tool can detect the failure. Error details go to the log and not to the caller.
+
+`GET /live` does not use the database. Render calls it every few seconds and restarts the API when it fails, and a restart would not fix a database problem. It also lets the free database go to sleep.

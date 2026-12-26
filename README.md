@@ -2,9 +2,9 @@
 
 An agentic RAG IT helpdesk. An employee describes a problem, and the system finds the solution in the company's IT documents, answers with source citations, and escalates to a human when the evidence is weak.
 
-**Status:** in development. Search and the AI answer workflow are built. The web app covers login, chat with cited steps, tickets and roles. Deployment comes next. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
+**Status:** in development. Search and the AI answer workflow are built. The web app covers login, chat with cited steps, tickets and roles. See [the deployment guide](docs/DEPLOYMENT.md) to put it online, and [the architecture](docs/ARCHITECTURE.md) for the design and progress.
 
-**Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, Sentence Transformers, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
+**Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, ONNX Runtime, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
 
 ## Run it locally
 
@@ -39,9 +39,7 @@ You need Git, Python 3.11 or newer, Node.js 22.12 or newer, and Docker Desktop (
    pip install -r requirements-dev.txt
    ```
 
-   On Linux, run `pip install torch --index-url https://download.pytorch.org/whl/cpu` first. The default Linux build includes several gigabytes of GPU files.
-
-4. Create the tables and load the knowledge base. The first run downloads the embedding model (about 90 MB).
+4. Create the tables and load the knowledge base. The first run downloads the embedding model (about 23 MB).
 
    ```bash
    alembic upgrade head
@@ -91,7 +89,7 @@ Open <http://localhost:8000/docs>, choose `POST /search`, select **Try it out**,
 { "query": "my vpn is not connecting from home" }
 ```
 
-Each result has the document `id` to cite, the matching text, and a `similarity` that shows how strong the match is. The first search is slow, because it downloads and loads the reranking model (about 90 MB). Run `python -m app.rag.ingestion` again whenever you change a document.
+Each result has the document `id` to cite, the matching text, and a `similarity` that shows how strong the match is. The first search is slow, because it downloads and loads the reranking model (about 23 MB). Run `python -m app.rag.ingestion` again whenever you change a document.
 
 ## Try the assistant
 
@@ -108,7 +106,7 @@ The `outcome` is one of:
 - `escalate`: a human must take over, so a ticket was opened. `ticket_id` is its number in `GET /tickets/{ticket_id}`. The reply sometimes has steps to take right now.
 - `out_of_scope`: the request is not about IT.
 
-The free Groq plan is rate limited. If it is exhausted, or the key is missing, `/chat` returns 503.
+The free Groq plan is rate limited. If it is exhausted, or the key is missing, `/chat` returns 503. Each person can send 6 messages a minute and 25 a day.
 
 ## Run the tests
 

@@ -45,7 +45,6 @@ jobs:
       - name: Evaluate answers
         run: |
           docker compose up -d --wait db
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r backend/requirements.txt
           (cd backend && alembic upgrade head && python -m app.rag.ingestion)
           # Not quoted, so that "3 6" becomes two arguments.
