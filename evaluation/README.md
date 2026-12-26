@@ -52,17 +52,18 @@ The questions and the documents were written by the same author, and the knowled
 
 `evaluate_answers.py` checks the outcome, the cited document and the team for each scenario. It does not judge the wording, so read the printed answers too. Start it from the "Answer evaluation" workflow in the Actions tab, or run it locally with `GROQ_API_KEY` set.
 
-Runs on 25 December 2026, while the prompts were being improved:
+Runs with the real LLM, while the prompts were being improved:
 
-| Version | Passed |
-| --- | --- |
-| First prompts | 6 of 12 |
-| Escalate first, then steps, then questions | 14 of 17 |
-| Whole documents instead of chunks | 10 of 17, because Groq returned no JSON for five checks |
+| Date | Version | Passed |
+| --- | --- | --- |
+| 25 December 2026 | First prompts | 6 of 12 |
+| 25 December 2026 | Escalate first, then steps, then questions | 14 of 17 |
+| 25 December 2026 | Whole documents instead of chunks | 10 of 17 |
+| 26 December 2026 | Simpler reply format for the check | 14 of 17 |
+| 26 December 2026 | Second try as plain text, two clearer prompts | 17 of 17 |
 
-Moving the check to the larger model did not fix that, so its reply format was simplified and a failed reply is now tried once more. The complete set has not been run on that final version yet, so do not quote a pass rate.
+Most failures in the third and fourth run had the same cause: Groq's strict JSON mode sometimes returned nothing for the check, so the draft was hidden and a human took over. The second try no longer uses that mode.
 
-Known weak spots:
+17 of 17 is one run, and the prompts were improved with these same conversations. Expect a lower rate with new ones, and some variation between runs.
 
-- "Still slow after two restarts" gets the normal steps again, although the escalation rule applies.
-- A coffee machine problem gets a follow-up question instead of an escalation.
+Known weak spot: some steps say "follow the password reset guide", although the employee sees that guide only by opening the cited document or asking again.
