@@ -13,7 +13,8 @@ An employee reports an IT problem in plain language. The system classifies it, s
 | Ingestion, chunking, embeddings, hybrid search, `POST /search` | Built |
 | Reranking and the 50-question search evaluation | Built |
 | LangGraph workflow with Groq, `POST /chat` | Built, tested with the real LLM on 17 conversations |
-| Tickets, JWT login, roles, audit log | Planned |
+| Login, roles, saved conversations, tickets, audit log | Built |
+| Rate limiting, masking of sensitive data | Planned |
 | React frontend | Planned |
 | Answer evaluation and deployment | Planned |
 
@@ -22,7 +23,8 @@ An employee reports an IT problem in plain language. The system classifies it, s
 ```mermaid
 flowchart TD
     UI[React frontend] --> API[FastAPI]
-    API --> Triage[Triage: category, priority, search query]
+    API --> Login{Logged in?}
+    Login --> Triage[Triage: category, priority, search query]
     Triage -->|not about IT| OutOfScope[Polite refusal]
     Triage --> Retrieval[Retrieval: hybrid search]
     Retrieval --> DB[(Postgres + pgvector)]
@@ -31,7 +33,7 @@ flowchart TD
     Diagnostic --> Verification{Verification: grounded and safe?}
     Verification -->|yes| Answer[Answer with citations]
     Verification -->|needs more information| FollowUp[Follow-up question]
-    Verification -->|not grounded, or a rule says escalate| Escalation[Draft ticket for a human]
+    Verification -->|not grounded, or a rule says escalate| Escalation[Ticket for a human]
 ```
 
 ## Retrieval pipeline
@@ -68,7 +70,21 @@ The LLM replies in a fixed JSON schema, so the code never has to parse free text
 
 Each question uses three LLM calls: a small model does the triage, and a larger one writes and checks the answer. If Groq fails, `/chat` returns 503. If only the check fails, the draft is hidden and a human takes over.
 
-The API keeps no conversation history yet. The client sends the whole conversation each time.
+The API saves each conversation, so the client sends only the new message. The AI sees the last 10 messages, including the steps it already gave.
+
+## Accounts and permissions
+
+**Passwords** are stored as Argon2 hashes. Login takes equally long for a wrong password and an unknown email, so it does not reveal who has an account.
+
+**Tokens** are JWTs, signed with `JWT_SECRET` and valid for eight hours. A token holds only the user id. The role is read from the database on each request, so a role change works immediately.
+
+**Roles** are `employee`, `support` and `admin`. Anyone can register, but only as an employee. Someone else's ticket or conversation gives 404, the same as one that does not exist.
+
+## Tickets
+
+When the workflow escalates, the API opens a ticket automatically, because a person with a malware infection may not come back to confirm it. A conversation has at most one ticket that is not resolved. If the problem turns out to be more serious, that ticket moves to the new team and priority.
+
+Every change adds a row to `ticket_events` with the person, the old and new values, and an optional note. An empty person means that the AI made the change.
 
 ## Design decisions
 

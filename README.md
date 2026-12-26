@@ -2,7 +2,7 @@
 
 An agentic RAG IT helpdesk. An employee describes a problem, and the system finds the solution in the company's IT documents, answers with source citations, and escalates to a human when the evidence is weak.
 
-**Status:** in development. Search and the AI answer workflow are built. Tickets, login and the web app come next. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
+**Status:** in development. Search and the AI answer workflow are built. Login, roles and tickets work through the API. The web app comes next. See [the architecture](docs/ARCHITECTURE.md) for the design and progress.
 
 **Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, Sentence Transformers, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
 
@@ -16,6 +16,12 @@ You need Git, Python 3.11 or newer, and Docker Desktop (running).
    git clone https://github.com/sury24-alt/techresolve-ai.git
    cd techresolve-ai
    cp .env.example .env
+   ```
+
+   Open `.env` and set `JWT_SECRET` to a random value. The app does not start without it. To generate one, run:
+
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
    ```
 
 2. Start the database.
@@ -50,6 +56,24 @@ You need Git, Python 3.11 or newer, and Docker Desktop (running).
 
 6. Open <http://localhost:8000/health>. You should see `"status": "ok"`. The interactive API docs are at <http://localhost:8000/docs>.
 
+## Create accounts
+
+Open <http://localhost:8000/docs>:
+
+1. Send your email and a password of at least 12 characters to `POST /auth/register`. New accounts have the `employee` role.
+2. Select **Authorize** at the top, and enter the email as the username and the password. The other endpoints now work.
+3. To make yourself an admin, run this from `backend/`. After that, admins can change other people's roles with `PATCH /users/{user_id}/role`.
+
+   ```bash
+   python -m app.set_role you@example.com admin
+   ```
+
+| Role | Can do |
+| --- | --- |
+| `employee` | Chat, and see their own conversations and tickets |
+| `support` | Also see every ticket, and change its status, team, priority and assignee |
+| `admin` | Also list users and change their roles |
+
 ## Try the search
 
 Open <http://localhost:8000/docs>, choose `POST /search`, select **Try it out**, and send:
@@ -65,19 +89,17 @@ Each result has the document `id` to cite, the matching text, and a `similarity`
 Create a free API key at <https://console.groq.com>, set `GROQ_API_KEY` in `.env`, and restart the API. Then send this to `POST /chat`:
 
 ```json
-{ "messages": [{ "role": "user", "content": "my vpn is not connecting from home" }] }
+{ "message": "my vpn is not connecting from home" }
 ```
 
 The `outcome` is one of:
 
 - `answer`: steps, each with the id of the document it comes from.
-- `follow_up`: a question. Send the whole conversation again with the question as an `assistant` message and your reply as a `user` message.
-- `escalate`: a draft ticket for a human, sometimes with steps to take right now. Tickets are not saved yet.
+- `follow_up`: a question. Send your reply with the `conversation_id` from the response.
+- `escalate`: a human must take over, so a ticket was opened. `ticket_id` is its number in `GET /tickets/{ticket_id}`. The reply sometimes has steps to take right now.
 - `out_of_scope`: the request is not about IT.
 
 The free Groq plan is rate limited. If it is exhausted, or the key is missing, `/chat` returns 503.
-
-The JWT secret in `.env` can stay empty for now.
 
 ## Run the tests
 

@@ -19,11 +19,11 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.database.session import engine  # noqa: E402
 from app.llm.client import LLMError  # noqa: E402
-from app.schemas.chat import ChatResponse, Message  # noqa: E402
+from app.schemas.chat import AssistantReply, Message  # noqa: E402
 from app.workflows.graph import run  # noqa: E402
 
 
-def find_problem(scenario: dict, response: ChatResponse) -> str | None:
+def find_problem(scenario: dict, response: AssistantReply) -> str | None:
     """Compare the response with what the scenario expects."""
     if response.outcome not in scenario["outcomes"]:
         return f"expected {' or '.join(scenario['outcomes'])}"

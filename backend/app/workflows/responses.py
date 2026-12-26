@@ -1,6 +1,6 @@
 """Builds the replies that need no ticket."""
 
-from app.schemas.chat import ChatResponse, Source, Step
+from app.schemas.chat import AssistantReply, Source, Step
 from app.workflows.state import State
 
 
@@ -15,7 +15,7 @@ def cited_steps(state: State) -> tuple[list[Step], list[Source]]:
 def answer(state: State) -> State:
     steps, sources = cited_steps(state)
     return {
-        "response": ChatResponse(
+        "response": AssistantReply(
             outcome="answer", message="Try these steps:", steps=steps, sources=sources
         )
     }
@@ -23,9 +23,9 @@ def answer(state: State) -> State:
 
 def follow_up(state: State) -> State:
     question = state["diagnosis"].follow_up_question
-    return {"response": ChatResponse(outcome="follow_up", message=question)}
+    return {"response": AssistantReply(outcome="follow_up", message=question)}
 
 
 def out_of_scope(state: State) -> State:
     message = "I can only help with IT problems at work. What is not working for you?"
-    return {"response": ChatResponse(outcome="out_of_scope", message=message)}
+    return {"response": AssistantReply(outcome="out_of_scope", message=message)}

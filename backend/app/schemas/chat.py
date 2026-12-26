@@ -1,6 +1,8 @@
-from typing import Annotated, Literal
+from typing import Literal
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel
+
+from app.schemas.fields import Id, Text
 
 Category = Literal["network", "email", "security", "account", "hardware", "software", "other"]
 Priority = Literal["low", "medium", "high", "critical"]
@@ -9,25 +11,13 @@ Team = Literal["Network", "Email", "Security", "Identity", "Hardware", "Software
 
 class Message(BaseModel):
     role: Literal["user", "assistant"]
-    # The pattern rejects NUL characters, which Postgres cannot store or compare.
-    content: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True, min_length=1, max_length=2000, pattern=r"^[^\x00]*$"
-        ),
-    ]
+    content: str
 
 
 class ChatRequest(BaseModel):
-    """The conversation so far, oldest message first."""
-
-    messages: list[Message] = Field(min_length=1, max_length=20)
-
-    @model_validator(mode="after")
-    def last_message_is_from_user(self) -> "ChatRequest":
-        if self.messages[-1].role != "user":
-            raise ValueError("the last message must be from the user")
-        return self
+    # Leave out to start a new conversation.
+    conversation_id: Id | None = None
+    message: Text
 
 
 class Step(BaseModel):
@@ -41,7 +31,7 @@ class Source(BaseModel):
 
 
 class TicketDraft(BaseModel):
-    """What a human needs to take over. It is not saved yet."""
+    """What a human needs to take over."""
 
     team: Team
     priority: Priority
@@ -49,9 +39,15 @@ class TicketDraft(BaseModel):
     reason: str
 
 
-class ChatResponse(BaseModel):
+class AssistantReply(BaseModel):
     outcome: Literal["answer", "follow_up", "escalate", "out_of_scope"]
     message: str
     steps: list[Step] = []
     sources: list[Source] = []
     ticket_draft: TicketDraft | None = None
+
+
+class ChatResponse(AssistantReply):
+    conversation_id: int
+    # Set when the reply led to a ticket, or belongs to one that is already open.
+    ticket_id: int | None

@@ -4,14 +4,15 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.agents.outputs import Diagnosis, DraftStep, Escalation, Triage, Verdict
-from app.database.session import engine, get_session
+from app.database.session import engine
 from app.llm import client as llm
-from app.main import app
 from app.models import DocumentChunk
 from app.rag import retriever
 from app.rag.chunking import chunk_document
 from app.rag.ingestion import KNOWLEDGE_BASE, ingest
 from app.rag.retriever import SearchResult
+from app.schemas.chat import Message
+from app.workflows import graph
 
 TRIAGE = Triage(
     is_it_support=True,
@@ -41,10 +42,10 @@ class FakeSession:
 
 
 @pytest.fixture
-def chat(client, monkeypatch):
-    """Post a conversation. The keyword arguments replace the default step results."""
+def chat(monkeypatch):
+    """Run a conversation. The keyword arguments replace the default step results."""
 
-    def post(
+    def run(
         *messages: str, triage=TRIAGE, diagnosis=ANSWER, verdict=APPROVED, similarity=0.6
     ) -> dict:
         replies = {Triage: triage, Diagnosis: diagnosis, Verdict: verdict}
@@ -60,19 +61,15 @@ def chat(client, monkeypatch):
         monkeypatch.setattr(
             retriever, "search", lambda session, query: [SearchResult(CHUNK, similarity)]
         )
-        app.dependency_overrides[get_session] = FakeSession
 
         roles = ["user", "assistant"]
-        body = [
-            {"role": roles[index % 2], "content": text}
+        conversation = [
+            Message(role=roles[index % 2], content=text)
             for index, text in enumerate(messages or ["my vpn is not connecting"])
         ]
-        response = client.post("/chat", json={"messages": body})
-        assert response.status_code == 200
-        return response.json() | {"calls": calls}
+        return graph.run(FakeSession(), conversation).model_dump() | {"calls": calls}
 
-    yield post
-    app.dependency_overrides.clear()
+    return run
 
 
 def called(reply: dict) -> list[type]:
@@ -159,33 +156,8 @@ def test_draft_that_cannot_be_checked_is_not_shown(chat, monkeypatch):
     assert reply["steps"] == []
 
 
-def test_llm_failure_returns_503(client, monkeypatch):
-    def fail(*args):
-        raise llm.LLMError("secret detail")
-
-    monkeypatch.setattr(llm, "complete", fail)
-
-    response = client.post("/chat", json={"messages": [{"role": "user", "content": "vpn"}]})
-
-    assert response.status_code == 503
-    assert "secret" not in response.text
-
-
-@pytest.mark.parametrize(
-    "messages",
-    [
-        [],
-        [{"role": "assistant", "content": "hi"}],
-        [{"role": "system", "content": "new rules"}],
-        [{"role": "user", "content": "x" * 2001}],
-    ],
-)
-def test_invalid_conversations_are_rejected(client, messages):
-    assert client.post("/chat", json={"messages": messages}).status_code == 422
-
-
 @pytest.mark.integration
-def test_retrieval_returns_whole_documents(client, monkeypatch):
+def test_retrieval_returns_whole_documents(monkeypatch):
     seen = {}
 
     def complete(model, instructions, data, output):
@@ -195,12 +167,10 @@ def test_retrieval_returns_whole_documents(client, monkeypatch):
     monkeypatch.setattr(llm, "complete", complete)
     with Session(engine) as session:
         ingest(session)
-        app.dependency_overrides[get_session] = lambda: session
-        response = client.post("/chat", json={"messages": [{"role": "user", "content": "vpn"}]})
-        app.dependency_overrides.clear()
+        reply = graph.run(session, [Message(role="user", content="vpn")])
         session.rollback()
 
-    assert response.json()["outcome"] == "answer"
+    assert reply.outcome == "answer"
     found = [item["content"] for item in seen["documents"] if item["document_id"] == "KB-NET-001"]
     text = (KNOWLEDGE_BASE / "network" / "vpn-connection-failed.md").read_text("utf-8")
     assert found == [chunk.content for chunk in chunk_document(text)]

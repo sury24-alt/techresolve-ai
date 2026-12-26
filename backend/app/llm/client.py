@@ -68,4 +68,6 @@ def complete(model: str, instructions: str, data: dict[str, Any], output: type[O
 
 def send(request: dict[str, Any], output: type[Output], temperature: float) -> Output:
     response = get_client().chat.completions.create(**request, temperature=temperature)
-    return output.model_validate_json(response.choices[0].message.content or "")
+    # Postgres cannot store NUL characters, so remove them here, once for every reply.
+    content = (response.choices[0].message.content or "").replace("\\u0000", "")
+    return output.model_validate_json(content)
