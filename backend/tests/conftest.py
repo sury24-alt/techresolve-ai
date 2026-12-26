@@ -7,11 +7,28 @@ os.environ.setdefault(
     "DATABASE_URL", "postgresql+psycopg://techresolve:techresolve@localhost:5432/techresolve"
 )
 
-from fastapi.testclient import TestClient  # noqa: E402
+os.environ.setdefault("JWT_SECRET", "test-secret-that-is-long-enough-for-hs256")
 
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
+
+from app.database.session import engine, get_session  # noqa: E402
 from app.main import app  # noqa: E402
 
 
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(app)
+
+
+@pytest.fixture
+def db(client):
+    """A real database session that the API uses too. Everything is rolled back at the end."""
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        # Commits inside the app only release a savepoint, so the rollback still works.
+        with Session(connection, join_transaction_mode="create_savepoint") as session:
+            app.dependency_overrides[get_session] = lambda: session
+            yield session
+            app.dependency_overrides.clear()
+        transaction.rollback()

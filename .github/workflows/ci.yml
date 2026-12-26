@@ -17,6 +17,7 @@ jobs:
         shell: bash
     env:
       DATABASE_URL: postgresql+psycopg://techresolve:techresolve@localhost:5432/techresolve
+      JWT_SECRET: only-for-tests-in-github-actions-not-a-real-secret
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

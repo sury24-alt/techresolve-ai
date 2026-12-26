@@ -4,9 +4,10 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import get_current_user
 from app.database.session import engine, get_session
 from app.main import app
-from app.models import DocumentChunk
+from app.models import DocumentChunk, User
 from app.rag.ingestion import ingest
 
 
@@ -22,6 +23,7 @@ def session():
 @pytest.fixture
 def search(client, session):
     app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_current_user] = lambda: User(id=1, role="employee")
     yield lambda **body: client.post("/search", json=body)
     app.dependency_overrides.clear()
 
@@ -86,4 +88,8 @@ def test_ingesting_again_does_not_duplicate(session):
     ],
 )
 def test_invalid_requests_are_rejected(client, body):
-    assert client.post("/search", json=body).status_code == 422
+    app.dependency_overrides[get_current_user] = lambda: User(id=1, role="employee")
+    response = client.post("/search", json=body)
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 422

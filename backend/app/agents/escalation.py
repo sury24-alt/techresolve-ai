@@ -1,6 +1,6 @@
 """Escalation: prepares a ticket for a human."""
 
-from app.schemas.chat import ChatResponse, Team, TicketDraft
+from app.schemas.chat import AssistantReply, Team, TicketDraft
 from app.workflows.responses import cited_steps
 from app.workflows.state import State
 
@@ -37,7 +37,7 @@ def escalation(state: State) -> State:
             message += " Until they take over, do this:"
 
     return {
-        "response": ChatResponse(
+        "response": AssistantReply(
             outcome="escalate",
             message=message,
             steps=steps,

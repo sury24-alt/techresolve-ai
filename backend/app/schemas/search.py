@@ -2,17 +2,13 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
+from app.schemas.fields import Text
+
 Category = Literal["network", "email", "security", "account", "hardware", "software"]
 
 
 class SearchRequest(BaseModel):
-    # The pattern rejects NUL characters, which Postgres cannot store or compare.
-    query: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True, min_length=1, max_length=500, pattern=r"^[^\x00]*$"
-        ),
-    ]
+    query: Annotated[Text, StringConstraints(max_length=500)]
     category: Category | None = None
     limit: int = Field(default=5, ge=1, le=20)
 

@@ -16,7 +16,7 @@ MAX_QUERY_LENGTH = 500
 
 def retrieval(state: State, runtime: Runtime[Context]) -> State:
     session = runtime.context.session
-    query = state["triage"].search_query.replace("\x00", "")[:MAX_QUERY_LENGTH]
+    query = state["triage"].search_query[:MAX_QUERY_LENGTH]
     results = retriever.search(session, query)
     if not results or max(result.similarity for result in results) < MIN_SIMILARITY:
         return {"evidence": [], "problem": "The knowledge base has no document about this."}
