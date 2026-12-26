@@ -51,7 +51,7 @@ flowchart TD
 2. Keyword search takes the 20 best full-text matches. Titles and tags count more than body text.
 3. Reciprocal rank fusion adds `1 / (60 + rank)` from each list. It uses ranks because the two kinds of score cannot be compared directly.
 
-4. A cross-encoder, `ms-marco-MiniLM-L6-v2`, reads the question together with each of the best 20 chunks and reorders them. This is the slowest step. [The evaluation](../evaluation/README.md) shows what it gains.
+4. A cross-encoder, `ms-marco-MiniLM-L6-v2`, reads the question together with each of the best 10 combined chunks and reorders them. This is the slowest step. [The evaluation](../evaluation/README.md) shows what it gains.
 
 Each result also carries its cosine similarity. The reranking score only orders results, so the similarity is what later steps can use to detect weak evidence.
 

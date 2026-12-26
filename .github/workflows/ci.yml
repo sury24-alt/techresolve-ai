@@ -60,12 +60,14 @@ jobs:
         run: pytest
       - name: Measure search quality
         run: python evaluation/evaluate.py --min-recall 0.9 | tee "$GITHUB_STEP_SUMMARY"
-      - name: Run the production image with the memory of the free server
+      - name: Run the production image with the limits of the free server
         run: |
           docker build --tag api backend
+          SECONDS=0
           docker run --detach --name api --network host --memory 512m --memory-swap 512m \
-            --env DATABASE_URL --env JWT_SECRET api
-          curl --silent --fail --retry 30 --retry-delay 1 --retry-all-errors localhost:8000/health
+            --cpus 0.1 --env DATABASE_URL --env JWT_SECRET api
+          curl --silent --fail --retry 180 --retry-delay 1 --retry-all-errors localhost:8000/health
+          echo "Ready after $SECONDS s"
           json='Content-Type: application/json'
           curl --silent --fail localhost:8000/auth/register --header "$json" \
             --data '{"email": "ci@example.com", "password": "only for this test"}'

@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.database.session import engine  # noqa: E402
-from app.rag.retriever import CANDIDATES, find_candidates, fuse, rerank  # noqa: E402
+from app.rag.retriever import RERANKED, find_candidates, fuse, rerank  # noqa: E402
 
 TOP_K = 5
 
@@ -52,7 +52,7 @@ def main() -> None:
             semantic, keyword = find_candidates(session, question)
             hybrid = fuse(semantic, keyword)
             middle = time.perf_counter()
-            reranked = rerank(question, hybrid[:CANDIDATES])
+            reranked = rerank(question, hybrid[:RERANKED])
             search_seconds.append(middle - start)
             rerank_seconds.append(time.perf_counter() - middle)
 
