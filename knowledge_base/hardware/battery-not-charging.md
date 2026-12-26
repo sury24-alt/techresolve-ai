@@ -17,7 +17,7 @@ tags: [battery, charger, not charging, swollen battery, power]
 
 ## Steps
 
-1. Look at the laptop from the side. If the case is bulging, shut it down, unplug it, stop using it, and go straight to the escalation rule.
+1. Look at the laptop from the side. If the case is bulging, shut it down, unplug it and stop using it. Do not continue with the other steps.
 2. Check the charger, cable and port for damage. Try another wall socket.
 3. Use the original charger or a company-approved one. A low-power phone charger cannot charge a laptop.
 4. Charging that stops at 80% is usually a battery protection setting and not a fault.

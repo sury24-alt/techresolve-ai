@@ -4,6 +4,10 @@ from sqlalchemy.exc import OperationalError
 from app.api import health
 
 
+def test_live_does_not_need_the_database(client):
+    assert client.get("/live").status_code == 200
+
+
 def test_health_ok(client, monkeypatch):
     monkeypatch.setattr(health, "check_database", lambda: "0.8.0")
 

@@ -8,7 +8,7 @@ from app.agents.escalation import escalation
 from app.agents.retrieval import retrieval
 from app.agents.triage import triage
 from app.agents.verification import verification
-from app.schemas.chat import ChatResponse, Message
+from app.schemas.chat import AssistantReply, Message
 from app.workflows.responses import answer, follow_up, out_of_scope
 from app.workflows.state import Context, State
 
@@ -57,6 +57,6 @@ def build_graph():
 helpdesk = build_graph()
 
 
-def run(session: Session, messages: list[Message]) -> ChatResponse:
+def run(session: Session, messages: list[Message]) -> AssistantReply:
     result = helpdesk.invoke({"messages": messages}, context=Context(session=session))
     return result["response"]

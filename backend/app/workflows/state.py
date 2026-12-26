@@ -6,7 +6,7 @@ from typing import TypedDict
 from sqlalchemy.orm import Session
 
 from app.agents.outputs import Diagnosis, Triage
-from app.schemas.chat import ChatResponse, Message
+from app.schemas.chat import AssistantReply, Message
 
 
 @dataclass(frozen=True)
@@ -31,4 +31,4 @@ class State(TypedDict, total=False):
     diagnosis: Diagnosis
     # Set when a human must take over because the AI could not give a safe answer.
     problem: str
-    response: ChatResponse
+    response: AssistantReply

@@ -9,6 +9,23 @@ permissions:
   contents: read
 
 jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
   backend:
     runs-on: ubuntu-latest
     defaults:
@@ -17,6 +34,7 @@ jobs:
         shell: bash
     env:
       DATABASE_URL: postgresql+psycopg://techresolve:techresolve@localhost:5432/techresolve
+      JWT_SECRET: only-for-tests-in-github-actions-not-a-real-secret
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -27,10 +45,7 @@ jobs:
       - name: Start Postgres with pgvector
         run: docker compose up -d --wait db
       - name: Install dependencies
-        # The CPU build of torch is much smaller than the default Linux build.
-        run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r backend/requirements-dev.txt
+        run: pip install -r backend/requirements-dev.txt
       - name: Lint
         working-directory: backend
         run: ruff check . ../evaluation --config pyproject.toml && ruff format --check . ../evaluation --config pyproject.toml
@@ -45,3 +60,25 @@ jobs:
         run: pytest
       - name: Measure search quality
         run: python evaluation/evaluate.py --min-recall 0.9 | tee "$GITHUB_STEP_SUMMARY"
+      - name: Run the production image with the limits of the free server
+        run: |
+          docker build --tag api backend
+          SECONDS=0
+          docker run --detach --name api --network host --memory 512m --memory-swap 512m \
+            --cpus 0.1 --env DATABASE_URL --env JWT_SECRET api
+          curl --silent --fail --retry 180 --retry-delay 1 --retry-all-errors localhost:8000/health
+          echo "Ready after $SECONDS s"
+          json='Content-Type: application/json'
+          curl --silent --fail localhost:8000/auth/register --header "$json" \
+            --data '{"email": "ci@example.com", "password": "only for this test"}'
+          token=$(curl --silent --fail localhost:8000/auth/login \
+            --data 'username=ci@example.com&password=only for this test' | jq --raw-output .access_token)
+          for i in 1 2 3 4 5; do
+            curl --silent --fail localhost:8000/search --header "$json" \
+              --header "Authorization: Bearer $token" --write-out '%{time_total} s\n' \
+              --output /dev/null --data '{"query": "my vpn is not connecting from home"}'
+          done
+          docker stats --no-stream api
+      - name: Show the API log
+        if: failure()
+        run: docker logs api || true
