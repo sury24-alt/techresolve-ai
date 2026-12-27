@@ -89,6 +89,6 @@ The six steps that the judge rejected were in three answers:
 
 - **Added details:** one step named "a backup phone number or hardware token" as examples, which the document does not mention.
 - **Lost condition:** one step told the person to start Excel without add-ins, but left out "if it allows this".
-- **Strict wording:** the other four used the person's own words, such as "SharePoint site" where the document says "application, folder or group". The advice itself is in the document.
+- **Strict wording:** the other four give the document's advice in more specific words, such as "SharePoint site" where the document says "application, folder or group".
 
 The app's own check had approved all six, so it is less strict than this judge.
