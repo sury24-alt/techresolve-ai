@@ -43,6 +43,8 @@ Run from the repo root with the virtual environment active:
 - Put only measured evaluation numbers in the README.
 - Version 1 leaves out Redis, Langfuse and Supabase.
 - Pin exact versions in `requirements.txt`.
+- Commits are authored and committed as Surya, with the GitHub noreply address. Never add `Co-Authored-By` or session link lines to a commit message.
+- Merge pull requests with "Squash and merge", so that branch names stay out of the history.
 
 ## Working with Surya
 
