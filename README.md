@@ -2,7 +2,15 @@
 
 An agentic RAG IT helpdesk. An employee describes a problem, and the system finds the solution in the company's IT documents, answers with source citations, and escalates to a human when the evidence is weak.
 
-**Status:** in development. Search and the AI answer workflow are built. The web app covers login, chat with cited steps, tickets and roles. See [the deployment guide](docs/DEPLOYMENT.md) to put it online, and [the architecture](docs/ARCHITECTURE.md) for the design and progress.
+**Live app:** <https://frontend-six-theta-79.vercel.app>. It runs on free servers that sleep when nobody uses them, so the first visit can take a minute.
+
+![A chat where the assistant answers a printer problem with seven steps and a link to the source document](docs/images/answer.png)
+
+When a problem needs a human, the assistant opens a ticket and says what to do until then:
+
+![A chat about a suspicious attachment, with four safety steps and a link to the new ticket](docs/images/escalation.png)
+
+See [the architecture](docs/ARCHITECTURE.md) for the design, and [the deployment guide](docs/DEPLOYMENT.md) to put your own copy online.
 
 **Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, ONNX Runtime, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
 
