@@ -124,6 +124,10 @@ Use `pytest -m "not integration"` to skip the tests that need the database and t
 
 On 50 test questions, the right document is in the top five results 98% of the time (Recall@5) and first 92% of the time (Hit@1). See [the evaluation](evaluation/README.md) for the method, a comparison of search methods and the limits of these numbers. The questions were written by the author of the documents, so expect lower numbers in real use.
 
+## Answer quality
+
+The latest version handled all 17 test conversations correctly with the real LLM, in one run on 26 December 2026. The prompts were improved with the same conversations, so expect a lower rate in real use. See [the evaluation](evaluation/README.md#answers).
+
 ## Common problems
 
 - **Port 5432 is already in use:** another Postgres is running. Set `POSTGRES_PORT=5433` in `.env`, change the port in `DATABASE_URL` to 5433, and run `docker compose up -d --wait` again.
