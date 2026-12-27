@@ -12,14 +12,15 @@ An employee reports an IT problem in plain language. The system classifies it, s
 | Knowledge base (25 documents) | Built |
 | Ingestion, chunking, embeddings, hybrid search, `POST /search` | Built |
 | Reranking and the 50-question search evaluation | Built |
-| LangGraph workflow with Groq, `POST /chat` | Built, tested with the real LLM on 17 conversations |
+| LangGraph workflow with Groq, `POST /chat` | Built, tested with the real LLM |
 | Login, roles, saved conversations, tickets, audit log | Built |
 | Rate limiting | Built |
 | React web app, feedback on answers | Built |
 | Deployment on Neon, Render and Vercel | Live. See [the deployment guide](DEPLOYMENT.md) |
+| Evaluation of answers and faithfulness | Built. See [the evaluation](../evaluation/README.md) |
 | Masking of sensitive data | Planned |
 
-## Target design
+## Workflow
 
 ```mermaid
 flowchart TD

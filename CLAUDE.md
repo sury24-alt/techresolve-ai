@@ -26,6 +26,7 @@ Run from the repo root with the virtual environment active:
 
 - `python evaluation/evaluate.py` measures search quality. Run it after changing retrieval, and update `evaluation/README.md` if the numbers change.
 - `python evaluation/evaluate_answers.py` runs the scenarios in `evaluation/scenarios.json` with the real LLM. It needs `GROQ_API_KEY` and uses up part of the daily quota.
+- `python evaluation/evaluate_faithfulness.py` checks with a second model that the steps come from the documents. It uses about half of the daily quota.
 
 ## Rules
 
