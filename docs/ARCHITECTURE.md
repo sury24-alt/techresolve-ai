@@ -16,7 +16,7 @@ An employee reports an IT problem in plain language. The system classifies it, s
 | Login, roles, saved conversations, tickets, audit log | Built |
 | Rate limiting | Built |
 | React web app, feedback on answers | Built |
-| Docker image, deploy workflow, settings for Render and Vercel | Built. See [the deployment guide](DEPLOYMENT.md) |
+| Deployment on Neon, Render and Vercel | Live. See [the deployment guide](DEPLOYMENT.md) |
 | Masking of sensitive data | Planned |
 
 ## Target design
