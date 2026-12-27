@@ -12,6 +12,30 @@ When a problem needs a human, the assistant opens a ticket and says what to do u
 
 See [the architecture](docs/ARCHITECTURE.md) for the design, and [the deployment guide](docs/DEPLOYMENT.md) to put your own copy online.
 
+## How it works
+
+```mermaid
+flowchart TD
+    User([Employee]) --> Web[React web app<br>Vercel]
+    Web -->|/api| API[FastAPI<br>Render]
+    API --> DB[(Postgres + pgvector<br>Neon)]
+
+    subgraph Graph[LangGraph workflow]
+        Triage[Triage<br>LLM] --> Retrieval[Retrieval<br>hybrid search + reranking]
+        Retrieval --> Diagnostic[Diagnostic<br>LLM drafts cited steps]
+        Diagnostic --> Verification[Verification<br>LLM checks the draft]
+    end
+
+    API --> Triage
+    Retrieval <--> DB
+    Triage -->|not about IT| Refusal[Polite refusal]
+    Verification -->|supported and safe| Answer[Steps with sources]
+    Verification -->|too vague| Question[Follow-up question]
+    Verification -->|weak evidence, risk,<br>or an escalation rule| Ticket[Ticket for a human]
+```
+
+The LLM runs on Groq. A small model does the triage, and a larger one writes and checks the answer. A draft that fails the check is never shown.
+
 **Stack:** FastAPI, PostgreSQL with pgvector, LangGraph, Groq, ONNX Runtime, React, TypeScript, Tailwind CSS, Docker, GitHub Actions.
 
 ## Run it locally
@@ -134,7 +158,9 @@ On 50 test questions, the right document is in the top five results 98% of the t
 
 ## Answer quality
 
-The latest version handled all 17 test conversations correctly with the real LLM, in one run on 26 December 2026. The prompts were improved with the same conversations, so expect a lower rate in real use. See [the evaluation](evaluation/README.md#answers).
+**Faithfulness:** a model from another company compared 97 steps in 15 answers with the documents they cite, and 91 of them (94%) were supported. It also caught all 15 false steps that were added to test it.
+
+**Outcomes:** The latest version handled all 17 test conversations correctly with the real LLM, in one run on 26 December 2026. The prompts were improved with the same conversations, so expect a lower rate in real use. See [the evaluation](evaluation/README.md#answers) for both.
 
 ## Common problems
 

@@ -1,6 +1,6 @@
 # Evaluation
 
-This folder measures search quality with `evaluate.py`. It also has `evaluate_answers.py`, which runs the conversations in `scenarios.json` through the whole workflow with the real LLM.
+This folder measures search quality with `evaluate.py`. It also has two scripts that use the real LLM: `evaluate_answers.py` checks whole conversations, and `evaluate_faithfulness.py` checks that the steps come from the documents.
 
 ## Search quality
 
@@ -67,3 +67,28 @@ Most failures in the third and fourth run had the same cause: Groq's strict JSON
 17 of 17 is one run, and the prompts were improved with these same conversations. Expect a lower rate with new ones, and some variation between runs.
 
 Known weak spot: some steps say "follow the password reset guide", although the employee sees that guide only by opening the cited document or asking again.
+
+## Faithfulness
+
+`evaluate_faithfulness.py` checks whether the steps really come from the documents. It asks one question per knowledge base document. A model from another company (`qwen/qwen3.8-27b`) then compares each step with the document that the step cites, so no model grades its own work. Each answer also gets one false step, taken from another answer, to test the judge itself.
+
+To run it, choose "faithfulness" in the "Answer evaluation" workflow.
+
+Results from 27 December 2026:
+
+| Measure | Result |
+| --- | --- |
+| Answers judged | 15 |
+| Steps supported by the cited document | 91 of 97 (94%) |
+| Answers with every step supported | 12 of 15 |
+| False steps that the judge caught | 15 of 15 |
+
+The run asked 25 questions. One got no steps, and nine answers were not judged, because the free Groq limit was reached.
+
+The six steps that the judge rejected were in three answers:
+
+- **Added details:** one step named "a backup phone number or hardware token" as examples, which the document does not mention.
+- **Lost condition:** one step told the person to start Excel without add-ins, but left out "if it allows this".
+- **Strict wording:** the other four give the document's advice in more specific words, such as "SharePoint site" where the document says "application, folder or group".
+
+The app's own check had approved all six, so it is less strict than this judge.

@@ -1,12 +1,16 @@
 name: Answer evaluation
 
-# Started by hand from the Actions tab, because each run uses about a third of the free daily
-# Groq quota.
+# Started by hand from the Actions tab, because each run uses a third to a half of the free
+# daily Groq quota.
 on:
   workflow_dispatch:
     inputs:
+      evaluation:
+        description: What to measure
+        type: choice
+        options: [answers, faithfulness]
       scenarios:
-        description: Scenario numbers to run, separated by spaces. Empty runs all.
+        description: Numbers of the scenarios or questions to run, separated by spaces. Empty runs all.
         type: string
 
 permissions:
@@ -19,7 +23,7 @@ concurrency:
 jobs:
   answers:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         # Includes pipefail, so a failing command before a pipe fails the step.
@@ -27,6 +31,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://techresolve:techresolve@localhost:5432/techresolve
       JWT_SECRET: only-for-tests-in-github-actions-not-a-real-secret
+      EVALUATION: ${{ inputs.evaluation }}
       SCENARIOS: ${{ inputs.scenarios }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
     steps:
@@ -47,5 +52,5 @@ jobs:
           docker compose up -d --wait db
           pip install -q -r backend/requirements.txt
           (cd backend && alembic upgrade head && python -m app.rag.ingestion)
-          # Not quoted, so that "3 6" becomes two arguments.
-          python evaluation/evaluate_answers.py $SCENARIOS | tee "$GITHUB_STEP_SUMMARY"
+          # The numbers are not quoted, so that "3 6" becomes two arguments.
+          python "evaluation/evaluate_$EVALUATION.py" $SCENARIOS | tee "$GITHUB_STEP_SUMMARY"
