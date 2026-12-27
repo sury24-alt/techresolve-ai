@@ -10,7 +10,7 @@ on:
         type: choice
         options: [answers, faithfulness]
       scenarios:
-        description: Scenario numbers to run, or for faithfulness how many questions to ask. Empty runs all.
+        description: Numbers of the scenarios or questions to run, separated by spaces. Empty runs all.
         type: string
 
 permissions:
@@ -52,9 +52,5 @@ jobs:
           docker compose up -d --wait db
           pip install -q -r backend/requirements.txt
           (cd backend && alembic upgrade head && python -m app.rag.ingestion)
-          if [ "$EVALUATION" = faithfulness ]; then
-            python evaluation/evaluate_faithfulness.py ${SCENARIOS:+--limit "$SCENARIOS"} | tee "$GITHUB_STEP_SUMMARY"
-            exit
-          fi
-          # Not quoted, so that "3 6" becomes two arguments.
-          python evaluation/evaluate_answers.py $SCENARIOS | tee "$GITHUB_STEP_SUMMARY"
+          # The numbers are not quoted, so that "3 6" becomes two arguments.
+          python "evaluation/evaluate_$EVALUATION.py" $SCENARIOS | tee "$GITHUB_STEP_SUMMARY"

@@ -7,13 +7,14 @@ answer also gets one false step, taken from an answer about something else.
 Needs GROQ_API_KEY and the database with the knowledge base loaded. The free Groq plan is
 rate limited, so this takes several minutes. Run from the repo root:
     python evaluation/evaluate_faithfulness.py
-    python evaluation/evaluate_faithfulness.py --limit 3
+    python evaluation/evaluate_faithfulness.py 3 6    # only the third and sixth question
 """
 
 import argparse
 import json
 import random
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +32,7 @@ from app.workflows.graph import run  # noqa: E402
 
 # Not one of the models that write and check the answers, so that no model grades itself.
 JUDGE_MODEL = "qwen/qwen3.8-27b"
+ATTEMPTS = 4
 
 INSTRUCTIONS = """\
 You compare the steps of an IT helpdesk answer with its source documents. The user message is
@@ -83,22 +85,30 @@ def judge(session: Session, steps: list[Step]) -> dict[int, StepJudgement]:
         for chunk in chunks
     ]
     numbered = [{"number": number, **step.model_dump()} for number, step in enumerate(steps, 1)]
-    judgement = client.complete(
-        JUDGE_MODEL, INSTRUCTIONS, {"documents": documents, "steps": numbered}, Judgement
-    )
-    return {item.number: item for item in judgement.steps}
+    data = {"documents": documents, "steps": numbered}
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            judgement = client.complete(JUDGE_MODEL, INSTRUCTIONS, data, Judgement)
+            return {item.number: item for item in judgement.steps}
+        except client.LLMError:
+            if attempt == ATTEMPTS:
+                raise
+            # The limit counts tokens per minute, so a full minute clears it.
+            time.sleep(60)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--limit", type=int, help="how many questions to ask, default all")
-    limit = parser.parse_args().limit
+    parser.add_argument("numbers", nargs="*", type=int, help="questions to ask, default all")
+    numbers = parser.parse_args().numbers
 
     # Wait for the rate limit instead of failing.
     settings.groq_max_retries = 10
     dataset = json.loads((ROOT / "evaluation" / "dataset.json").read_text("utf-8"))
     # The dataset has two questions per document. The first of each is enough for the free quota.
-    questions = [item["question"] for item in dataset[::2]][:limit]
+    questions = [item["question"] for item in dataset[::2]]
+    if numbers:
+        questions = [questions[number - 1] for number in numbers]
 
     answered: list[tuple[str, AssistantReply]] = []
     outcomes: dict[str, int] = {}
