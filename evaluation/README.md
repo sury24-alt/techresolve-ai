@@ -74,21 +74,21 @@ Known weak spot: some steps say "follow the password reset guide", although the 
 
 To run it, choose "faithfulness" in the "Answer evaluation" workflow.
 
-Results from 27 December 2026:
+Results from 27 and 28 December 2026:
 
 | Measure | Result |
 | --- | --- |
-| Answers judged | 15 |
-| Steps supported by the cited document | 91 of 97 (94%) |
-| Answers with every step supported | 12 of 15 |
-| False steps that the judge caught | 15 of 15 |
+| Answers judged | 24 |
+| Steps supported by the cited document | 141 of 150 (94%) |
+| Answers with every step supported | 20 of 24 |
+| False steps that the judge caught | 24 of 24 |
 
-The run asked 25 questions. One got no steps, and nine answers were not judged, because the free Groq limit was reached.
+The evaluation asks 25 questions, and one of them got no steps. The free Groq limit stopped the first run after 15 judged answers, so the other nine questions were asked and judged the next day.
 
-The six steps that the judge rejected were in three answers:
+The nine steps that the judge rejected were in four answers:
 
 - **Added details:** one step named "a backup phone number or hardware token" as examples, which the document does not mention.
 - **Lost condition:** one step told the person to start Excel without add-ins, but left out "if it allows this".
-- **Strict wording:** the other four give the document's advice in more specific words, such as "SharePoint site" where the document says "application, folder or group".
+- **Strict wording:** the other seven give the document's advice in more specific words. For example, three say "Salesforce", which the employee had named, where the document says "the application".
 
-The app's own check had approved all six, so it is less strict than this judge.
+The app's own check had approved all nine, so it is less strict than this judge.

@@ -158,7 +158,7 @@ On 50 test questions, the right document is in the top five results 98% of the t
 
 ## Answer quality
 
-**Faithfulness:** a model from another company compared 97 steps in 15 answers with the documents they cite, and 91 of them (94%) were supported. It also caught all 15 false steps that were added to test it.
+**Faithfulness:** a model from another company compared 150 steps in 24 answers with the documents they cite, and 141 of them (94%) were supported. It also caught all 24 false steps that were added to test it.
 
 **Outcomes:** The latest version handled all 17 test conversations correctly with the real LLM, in one run on 26 December 2026. The prompts were improved with the same conversations, so expect a lower rate in real use. See [the evaluation](evaluation/README.md#answers) for both.
 
